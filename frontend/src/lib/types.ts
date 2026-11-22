@@ -98,6 +98,8 @@ export interface Pool {
   withheld?: boolean;
   spot_hire?: boolean;
   no_truck_reason?: string;
+  /** set on hired (spot) trucks, which are not in the owned fleet */
+  vehicle_spec?: { capacity_kg?: number; refrigerated?: boolean; type_name?: string; loads?: number };
 }
 
 export interface AlgoResult {

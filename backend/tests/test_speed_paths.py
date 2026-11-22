@@ -115,6 +115,6 @@ def test_a_whole_plan_is_the_same_with_the_cache_off(monkeypatch):
 
 
 def test_the_set_partition_time_limit_defaults_low_and_can_be_raised(monkeypatch):
-    assert V.SP_TIME_LIMIT_S == 5.0 and V.SP_MIP_GAP == 1e-4
+    assert V.SP_TIME_LIMIT_S == 3.0 and V.SP_MIP_GAP == 1e-4
     monkeypatch.setenv("ILO_SP_TIME_LIMIT", "30")
     assert V._env_f("ILO_SP_TIME_LIMIT", V.SP_TIME_LIMIT_S) == 30.0

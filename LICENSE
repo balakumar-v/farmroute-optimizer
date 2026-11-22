@@ -1,0 +1,38 @@
+Farmroute Optimizer - Proprietary Source-Available License
+
+Copyright (c) 2026 Balakumar V. All rights reserved.
+
+1. OWNERSHIP. The software, documentation, data files and all related materials
+   in this repository (the "Software") are the property of the copyright holder.
+   No rights are granted except those expressly stated in this licence.
+
+2. PERMITTED USE. You may view and read the Software, and run it locally for
+   personal, non-commercial evaluation only (for example, to assess it for
+   academic review, a hackathon judging process or a job application).
+
+3. RESTRICTIONS. Without the prior written permission of the copyright holder,
+   you may NOT:
+   a. use the Software, or any part of it, for any commercial purpose, including
+      in a product, service, startup, consultancy or internal business process;
+   b. copy, modify, merge, publish, distribute, sublicense, sell, lease or host
+      the Software or derivative works of it, or offer it as a service;
+   c. remove or alter this notice or any copyright notice;
+   d. use the Software, its algorithms or its data to train or build a
+      competing product or service.
+
+4. CONTRIBUTIONS. Anything you contribute to this repository is licensed to the
+   copyright holder on a perpetual, worldwide, irrevocable basis, including the
+   right to relicense it, unless a separate written agreement says otherwise.
+
+5. THIRD-PARTY MATERIAL. Third-party libraries and datasets (for example,
+   Agmarknet price data) remain under their own licences and terms, which this
+   licence does not change.
+
+6. NO WARRANTY. THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND,
+   EXPRESS OR IMPLIED. THE COPYRIGHT HOLDER IS NOT LIABLE FOR ANY CLAIM, DAMAGES
+   OR OTHER LIABILITY ARISING FROM THE USE OF THE SOFTWARE.
+
+7. TERMINATION. Any breach of this licence ends your permission to use the
+   Software immediately.
+
+For commercial licensing or any other permission, contact the copyright holder.

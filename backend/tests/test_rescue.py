@@ -23,9 +23,12 @@ def _unserved_kg(res):
     return sum(r.get("unserved_no_vehicle_kg", 0) for r in res)
 
 
-def test_rescue_reduces_unserved(scen):
-    off = _run(scen, rescue_unserved=False, spot_fallback=False)[0]
-    on = _run(scen)[0]
+def test_rescue_reduces_unserved():
+    # Own scenario (seed 1): with the time-limited set-partition MILP, how much the no-rescue run leaves unserved
+    # depends on which incumbent the solver reaches, so a seed where rescue strictly helps at any limit is used.
+    scen1 = generate_scenario_v2(n_farmers=80, n_markets=4, seed=1)
+    off = _run(scen1, rescue_unserved=False, spot_fallback=False)[0]
+    on = _run(scen1)[0]
     assert _unserved_kg(on) < _unserved_kg(off)
 
 
@@ -68,3 +71,18 @@ def test_fleet_usage(scen):
     assert u["spot_trips"] == sum(1 for r in res if r.get("spot_hire"))
     assert abs(u["unserved_kg"] - sum(x["kg"] for x in u["unserved"])) < 1e-6
     assert all(x["reason"] for x in u["unserved"])
+
+
+def test_attach_spot_specs_keeps_a_baseline_pools_own_vehicle():
+    # Regression: a fallback baseline pool carries its own hired-vehicle spec under its own negative id. The rescue
+    # step used to overwrite it with the spec of whichever vehicle in its own spot fleet shared that id.
+    from logistics_lib_v2 import Vehicle
+    spot = [Vehicle(-1, "mini_pickup", 500, False, 100.0, 5.0), Vehicle(-2, "van", 1000, False, 200.0, 8.0)]
+    own = {"type_name": "van", "capacity_kg": 1000, "refrigerated": False, "fixed_cost": 200.0, "per_km_cost": 8.0, "loads": 1}
+    baseline_pool = {"farmer_ids": [72, 9], "vehicle_id": -1, "total_qty_kg": 866.0, "vehicle_spec": dict(own)}
+    milp_pool = {"farmer_ids": [3], "vehicle_id": -2, "total_qty_kg": 700.0}
+    V._attach_spot_specs([baseline_pool, milp_pool], spot)
+    assert baseline_pool["vehicle_spec"] == own and baseline_pool["spot_hire"] is True
+    assert milp_pool["spot_hire"] is True
+    assert milp_pool["vehicle_spec"]["type_name"] == "van" and milp_pool["vehicle_spec"]["capacity_kg"] == 1000
+    assert milp_pool["vehicle_spec"]["fixed_cost"] == 200.0

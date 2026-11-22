@@ -57,7 +57,7 @@ DEFAULT_DISPATCH_MARGIN = 0.0     # tuned in benchmark_ilo_v3.py (--margin-sweep
 CW_ALL_PAIRS_MAX = 400            # above this many eligible farmers per (mandi, crop) use k-nearest pairs
 CW_KNN = 25
 CW_TOP_MARKETS = 3                # a farmer is eligible for a mandi only if it is among their 3 best by net/kg
-SP_TIME_LIMIT_S = 5.0      # set-partition MILP wall-clock cap (was 30 s; ILO_SP_TIME_LIMIT overrides). Once capped, the best plan found moves by <0.5%
+SP_TIME_LIMIT_S = 3.0      # set-partition MILP wall-clock cap (was 30 s, then 5 s; ILO_SP_TIME_LIMIT overrides). Once capped, the best plan found moves by <0.5%; 3 s matched 5 s on all presets and 6 synthetic seeds while cutting runtime ~30%
 SP_MIP_GAP = 1e-4     # set-partition MILP: stop once within this fraction of the best bound (ILO_SP_GAP overrides)
 DEFAULT_STRESS_DISCOUNTS = (0.05, 0.10, 0.20, 0.30, 0.35)   # farm-gate discounts the finished plan is stress-tested at
 FLEET_DT_HR = 0.25                # time grid of the fleet-capacity rows (conservative: occupancy rounded outward)
@@ -697,7 +697,7 @@ def _run_ilo_v3_core(farmers, fleet, markets, discount=FARMGATE_DISCOUNT, prices
                safeguard=True, repair=True, return_meta=False, return_trace=False,
                fleet_aware=True, keep_blind_plan=True, price_impact=None, true_price_impact=None,
                stress_discounts=DEFAULT_STRESS_DISCOUNTS, mc_draws=0, mc_min_prob=None, mc_kwargs=None,
-               markets_per_trip=None, spoil_weight=0.0, split_rule="kg"):
+               markets_per_trip=None, spoil_weight=0.0, split_rule="kg", safeguard_plans_override=None):
     """See module docstring. `fleet` is not mutated. Returns the pool-result list (same shape as ILO v2); with
     return_meta=True, (results, meta); with return_trace=True as well, (results, meta, trace_json) where
     trace_json is what the visualization adapter needs for exact per-market receipts ({} when the returned plan
@@ -731,13 +731,17 @@ def _run_ilo_v3_core(farmers, fleet, markets, discount=FARMGATE_DISCOUNT, prices
         cands, cstats = generate_candidates(farmers, fleet, markets, prices, dispatch_margin, consolidate,
                                             cap_mult=belief_mult, markets_per_trip=markets_per_trip,
                                             spoil_weight=spoil_weight)
-        chosen, sp_status = solve_set_partition(cands, markets, price_impact)
-        covered = {i for c in chosen for i in c["ids"]}
-        pools = [c["order"] for c in chosen] + [[f] for f in farmers if f.id not in covered]
         blind_name = "B0:set_partition_fleet_blind" if fleet_aware else "B:set_partition"
-        if (not fleet_aware) or keep_blind_plan:
+        run_blind = (not fleet_aware) or keep_blind_plan
+        if run_blind:
+            chosen, sp_status = solve_set_partition(cands, markets, price_impact)
+            covered = {i for c in chosen for i in c["ids"]}
+            pools = [c["order"] for c in chosen] + [[f] for f in farmers if f.id not in covered]
             plans[blind_name], traces[blind_name] = run_our_system_v2(
                 farmers, copy.deepcopy(fleet), markets, raw_pools_override=pools, return_trace=True, **kw)
+        else:
+            chosen, sp_status = [], "skipped_fleet_aware"
+            pools = []
         fl_meta = {}
         if fleet_aware and fleet:
             cols = expand_fleet_columns(cands, fleet, markets, prices, dispatch_margin, cap_mult=belief_mult,
@@ -763,28 +767,48 @@ def _run_ilo_v3_core(farmers, fleet, markets, discount=FARMGATE_DISCOUNT, prices
                 fl_meta["classes_used"] = {_class_label(k): sum(1 for c in fchosen if c["cls"] == k)
                                            for k in {c["cls"] for c in fchosen}}
             elif blind_name not in plans:
+                chosen, sp_status = solve_set_partition(cands, markets, price_impact)
+                covered = {i for c in chosen for i in c["ids"]}
+                pools = [c["order"] for c in chosen] + [[f] for f in farmers if f.id not in covered]
                 plans[blind_name], traces[blind_name] = run_our_system_v2(
                     farmers, copy.deepcopy(fleet), markets, raw_pools_override=pools, return_trace=True, **kw)
         meta["fleet_aware"] = fl_meta
+        shown = chosen or (fchosen if "fchosen" in locals() else [])
         meta["candidates"] = {"total_kept": len(cands), **cstats, "sp_status": sp_status,
-                              "sp_trips_chosen": len(chosen),
+                              "sp_trips_chosen": len(shown),
                               "sp_trips_chosen_by_source": {
-                                  src: sum(1 for c in chosen if c["source"] == src)
-                                  for src in {c["source"] for c in chosen}},
+                                  src: sum(1 for c in shown if c["source"] == src)
+                                  for src in {c["source"] for c in shown}},
                               "sp_seconds": round(time.time() - t1, 2)}
 
     if safeguard:
-        true_mult = acct.capacity_multiple if acct is not None else 1.0                 # the scoring world's capacity
+        if safeguard_plans_override:
+            plans.update(safeguard_plans_override)
+            meta["safeguard_plans"] = safeguard_plans_override
+        else:
+            true_mult = acct.capacity_multiple if acct is not None else 1.0                 # the scoring world's capacity
 
-        def mk():
-            cap = fresh_capacity(markets)
-            return {mid: {c: v * true_mult for c, v in d.items()} for mid, d in cap.items()}
-        plans["fallback:farm_gate_only"] = run_farmgate_baseline_v2(farmers, markets)
-        for tag, beh in (("rational", None), ("behavioural", DEFAULT_BEHAVIOUR)):
-            plans[f"fallback:self_haul_{tag}"] = run_self_haul_v2(farmers, fleet, markets, mk(), prices=prices,
-                                                                   behaviour=beh, price_impact=acct)
-            plans[f"fallback:neighbour_{tag}"] = run_neighbour_pooling_v2(farmers, fleet, markets, mk(), prices=prices,
-                                                                          behaviour=beh, price_impact=acct)
+            def mk():
+                cap = fresh_capacity(markets)
+                return {mid: {c: v * true_mult for c, v in d.items()} for mid, d in cap.items()}
+            plans["fallback:farm_gate_only"] = run_farmgate_baseline_v2(farmers, markets)
+            for tag, beh in (("rational", None), ("behavioural", DEFAULT_BEHAVIOUR)):
+                plans[f"fallback:self_haul_{tag}"] = run_self_haul_v2(farmers, fleet, markets, mk(), prices=prices,
+                                                                       behaviour=beh, price_impact=acct)
+                plans[f"fallback:neighbour_{tag}"] = run_neighbour_pooling_v2(farmers, fleet, markets, mk(), prices=prices,
+                                                                              behaviour=beh, price_impact=acct)
+            meta["safeguard_plans"] = {
+                "farm_gate_only": plans["fallback:farm_gate_only"],
+                "self_haul_rational": plans["fallback:self_haul_rational"],
+                "neighbour_rational": plans["fallback:neighbour_rational"],
+                "self_haul_behavioural": plans["fallback:self_haul_behavioural"],
+                "neighbour_behavioural": plans["fallback:neighbour_behavioural"],
+                "fallback:farm_gate_only": plans["fallback:farm_gate_only"],
+                "fallback:self_haul_rational": plans["fallback:self_haul_rational"],
+                "fallback:neighbour_rational": plans["fallback:neighbour_rational"],
+                "fallback:self_haul_behavioural": plans["fallback:self_haul_behavioural"],
+                "fallback:neighbour_behavioural": plans["fallback:neighbour_behavioural"],
+            }
     values = {name: S(res) for name, res in plans.items()}
     if spoil_weight:                               # spoilage-first: rank plans by net minus the extra spoilage charge
         values = {name: v - spoil_weight * _spoil_value(plans[name], farmers, markets) for name, v in values.items()}
@@ -908,6 +932,24 @@ def _spot_fleet(unserved_kg):
     return out
 
 
+def _attach_spot_specs(pools, spot):
+    """Mark hired pools and give each the spec of the vehicle it was costed with.
+
+    A pool built by the MILP carries a vehicle id from this pass's `spot` fleet, so its spec comes from there. A
+    baseline fallback pool (neighbour pooling, self-haul) already carries its own spec under its own -1, -2, ...
+    ids, which are NOT `spot` ids: looking them up would relabel the pool with a different vehicle (an 866 kg
+    pool shown on a 500 kg mini_pickup), so those keep the spec they have."""
+    specs = {v.id: v for v in spot}
+    for r in pools:
+        r["spot_hire"] = True
+        if "vehicle_spec" in r:
+            continue
+        v = specs[r["vehicle_id"]]
+        r["vehicle_spec"] = {"type_name": v.type_name, "capacity_kg": v.capacity_kg,
+                             "refrigerated": v.refrigerated, "fixed_cost": v.fixed_cost,
+                             "per_km_cost": v.per_km_cost}
+
+
 def _rescue_pass(stuck, vehicles, markets, kw):
     kw = dict(kw)
     kw.update(return_meta=True, return_trace=True)
@@ -968,6 +1010,7 @@ def _rescue(results, meta, trace, farmers, fleet, markets, args, kw, use_idle, u
     stuck = [by_id[i] for i in sorted(stuck_ids)]
     kw2 = {k: v for k, v in kw.items() if k not in ("return_meta", "return_trace")}
     kw2.pop("prices", None)
+    kw2.pop("safeguard_plans_override", None)
     kw2["prices"] = prices
 
     def value(res, members):
@@ -1005,13 +1048,7 @@ def _rescue(results, meta, trace, farmers, fleet, markets, args, kw, use_idle, u
             r3, _m3, t3 = _rescue_pass(hireable, spot, _markets_after(markets, sold), kw2)
             hauled3 = [r for r in r3 if r["vehicle_id"] is not None]
             if hauled3 and value(r3, hireable) >= prices.value_of(hireable) - _EPS:
-                specs = {v.id: v for v in spot}
-                for r in hauled3:
-                    v = specs[r["vehicle_id"]]
-                    r["spot_hire"] = True
-                    r["vehicle_spec"] = {"type_name": v.type_name, "capacity_kg": v.capacity_kg,
-                                         "refrigerated": v.refrigerated, "fixed_cost": v.fixed_cost,
-                                         "per_km_cost": v.per_km_cost}
+                _attach_spot_specs(hauled3, spot)
                 hired = {i for r in hauled3 for i in r["farmer_ids"]}
                 pass_results = [r for r in pass_results if not (set(r["farmer_ids"]) & hired)]
                 pass_results += hauled3
@@ -1070,9 +1107,12 @@ def run_ilo_v3_spoilage_first(farmers, fleet, markets, max_value_sacrifice=0.10,
         raise ValueError("max_value_sacrifice must be in [0, 1)")
     prices = _as_prices(markets, kw.get("discount", FARMGATE_DISCOUNT), kw.get("prices"))
     runs = []
+    sg_cache = None
     for w in weights:
         res, meta, trace = run_ilo_v3(farmers, fleet, markets, spoil_weight=w, return_meta=True, return_trace=True,
-                                      **kw)
+                                      safeguard_plans_override=sg_cache, **kw)
+        if sg_cache is None and meta.get("safeguard_plans"):
+            sg_cache = meta["safeguard_plans"]
         sm = summarize_with_farmgate(res, farmers, markets, len(fleet), prices=prices)
         runs.append({"weight": w, "res": res, "meta": meta, "trace": trace, "value": sm["net_return_incl_farmgate"],
                      "spoilage_kg": sm["total_spoilage_kg"], "unsold_kg": sm["total_unsold_kg"],
