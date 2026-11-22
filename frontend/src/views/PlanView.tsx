@@ -3,6 +3,7 @@ import { FairnessPanel } from "../components/FairnessPanel";
 import { FleetUsagePanel } from "../components/FleetUsagePanel";
 import { TemperaturePanel } from "../components/TemperaturePanel";
 import { Icon } from "../components/Icon";
+import { PoolBoard } from "../components/PoolBoard";
 import { BusyButton, PageHead, StaleBanner } from "../components/Shell";
 import { fmt, inr } from "../lib/format";
 import type { PlanMode, Pool, SplitRule, ViewName } from "../lib/types";
@@ -187,9 +188,13 @@ export function PlanView({ go }: { go: (v: ViewName) => void }) {
         )}
 
         <div className="sec">
-          <div className="sec-head"><h2>Pools</h2><span className="count">{pools.length}</span><span className="grow" />
+          <div className="sec-head"><h2>Vehicles used</h2><span className="count">{pools.length} pool{pools.length === 1 ? "" : "s"}</span><span className="grow" />
             <button className="btn btn-secondary" type="button" onClick={() => go("map")}><Icon name="map" />See them on the map</button></div>
-          <div className="tablewrap"><PoolsTable pools={pools} /></div>
+          <PoolBoard key={plan.id} pools={pools} />
+          <details className="pb-more">
+            <summary>Full numbers for every pool</summary>
+            <div className="tablewrap"><PoolsTable pools={pools} /></div>
+          </details>
         </div>
 
         <p className="sensor-strip"><strong>Live sensors:</strong> each time you compute a plan it uses the latest reading from the ESP32 room sensor (posted in the last 5 minutes). If no sensor has reported recently, the “Current temperature” above falls back to a simulated value.</p>
