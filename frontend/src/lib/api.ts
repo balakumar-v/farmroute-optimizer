@@ -21,6 +21,7 @@ export interface ApiClient {
   computePlan(mode?: PlanMode, splitRule?: SplitRule): Promise<PlanResponse>;
   fairness(planId: number): Promise<Fairness>;
   fleetUsage(planId: number): Promise<FleetUsage>;
+  explain(planId: number): Promise<PlanExplanation>;
   reset(): Promise<unknown>;
   issuePins(onlyMissing: boolean): Promise<{ issued: number; pins: { farmer_id: number; pin: string }[] }>;
   pinStatus(): Promise<PinStatus>;
@@ -36,6 +37,10 @@ export interface ApiClient {
   previewChanges(ids: number[]): Promise<ChangePreview>;
   approveChanges(ids: number[], basePlanId: number): Promise<ChangeApproval>;
   rejectChange(id: number, reason: ChangeReason): Promise<unknown>;
+  assistFarmer(farmerId: number): Promise<AssistFarmer>;
+  assistPreview(body: AssistBody): Promise<AssistPreview>;
+  assistConfirm(requestId: number, how: AssistHow): Promise<unknown>;
+  assistCancel(requestId: number): Promise<unknown>;
   changeWindow(patch: { is_open?: boolean; plan_day?: string | null }): Promise<WindowState>;
 }
 
@@ -50,6 +55,25 @@ export interface ChangeRequest {
   changes: ChangeLine[]; reason_code: ChangeReason | null; applied_plan_id: number | null;
   created_at: number; decided_at: number | null;
   overlaps: number[];                     // other waiting requests of the same farmer that clash with this one
+  submitted_by: "farmer" | "operator";   // operator = made by an FPO operator on the farmer's behalf (assisted mode)
+  assisted_by: string | null;             // that operator's name
+  assist_how?: AssistHow | null;          // how the farmer agreed to the read-back
+  assisted_at?: number | null;
+}
+export type AssistHow = "read_back_in_person" | "read_back_by_phone";
+export interface AssistFarmer {
+  farmer_id: number; crop: string; active: boolean; current: { qty: string; ready: string; deadline: string };
+  window_open: boolean; published_plan_id: number | null; ai_allowed: boolean;
+  waiting: { id: number; submitted_by: "farmer" | "operator"; changes: ChangeLine[] }[];
+}
+/** Either `message` (free text, read by the AI: needs the farmer's yes) or `structured` (the form). */
+export interface AssistBody {
+  farmer_id: number; operator: string; message?: string; farmer_allows_ai?: boolean;
+  structured?: { changes?: { field: string; mode: string; value?: number; day?: string; clock?: string }[]; participation?: "cancel" | "rejoin" };
+}
+export interface AssistPreview {
+  status: "confirm" | "clarify" | "invalid" | "llm_unavailable"; message?: string;
+  request_id?: number; read_back?: string; changes?: ChangeLine[]; assisted_by?: string;
 }
 export interface ChangeList { requests: ChangeRequest[]; window_open: boolean; published_plan_id: number | null; plan_day: string; today: string }
 /** is_open: may farmers send requests. plan_day: the admin's choice or null. effective_plan_day: the calendar date hour 0 of the plan means (the publish date when plan_day is null). */
@@ -76,6 +100,24 @@ export interface FleetUsage {
   avg_load_pct: number; unserved_kg: number; notes: string[];
   by_type: { class: string; owned: number; dispatched: number; idle: number; trips: number; avg_load_pct: number | null }[];
   unserved: { pool: number; farmers: number; kg: number; reason: string }[];
+}
+
+export interface ExplainReason { topic: string; text: string }
+export interface ExplainFarmer {
+  farmer_id: number; crop: string; qty_kg: number; status: "hauled" | "farmgate" | "unserved";
+  needs_refrigeration: boolean; payout_inr: number; headline: string; reasons: ExplainReason[]; needs_operator: boolean;
+}
+export interface PlanExplanation {
+  plan_id: number; compared_with_plan_id: number | null;
+  summary: { farmers: number; hauled: number; farmgate: number; unserved: number; text: string };
+  refrigeration: { text: string };
+  needs_operator: { pool: number; farmer_ids: number[]; kg: number; reason: string }[];
+  farmers: ExplainFarmer[];
+  changes: null | {
+    text: string; farmers_changed: number; inputs: { kind: string; text: string }[];
+    changed: { farmer_id: number; why: string[]; cause: string }[];
+  };
+  notes: string[];
 }
 
 export interface PinStatus {
@@ -151,6 +193,7 @@ export function createApi(base: string, onConn: (s: ConnState) => void): ApiClie
     },
     fairness: (planId) => req<Fairness>(`/plan/${planId}/fairness`),
     fleetUsage: (planId) => req<FleetUsage>(`/plan/${planId}/fleet-usage`),
+    explain: (planId) => req<PlanExplanation>(`/plan/${planId}/explain`),
     reset: () => post("/reset"),
     issuePins: (onlyMissing) => post(`/farmers/pins?only_missing=${onlyMissing}`),
     pinStatus: () => req<PinStatus>("/farmers/pins"),
@@ -166,6 +209,10 @@ export function createApi(base: string, onConn: (s: ConnState) => void): ApiClie
     previewChanges: (ids) => post<ChangePreview>("/change-requests/preview", { ids }),
     approveChanges: (ids, basePlanId) => post<ChangeApproval>("/change-requests/approve", { ids, base_plan_id: basePlanId }),
     rejectChange: (id, reason) => post(`/change-requests/${id}/reject`, { reason_code: reason }),
+    assistFarmer: (farmerId) => req<AssistFarmer>(`/assist/farmer/${farmerId}`),
+    assistPreview: (body) => post<AssistPreview>("/assist/preview", body),
+    assistConfirm: (requestId, how) => post(`/assist/${requestId}/confirm`, { how }),
+    assistCancel: (requestId) => post(`/assist/${requestId}/cancel`),
     changeWindow: (patch) => req<WindowState>("/change-window", {
       method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(patch),
     }),

@@ -48,7 +48,7 @@ from logistics_lib_v2 import (
     fresh_capacity,
 )
 from schemas import (
-    LoginIn, PhoneStartIn, PhoneVerifyIn, PushSubscribeIn, PushUnsubscribeIn, QuoteCheckIn,
+    ConsentIn, LoginIn, PhoneStartIn, PhoneVerifyIn, PushSubscribeIn, PushUnsubscribeIn, QuoteCheckIn,
     WhatsAppOtpIn, PlanActivationIn, SubscriptionRenewalIn, PaymentConfirmationIn,
     FarmerIn, FarmerOut,
     VehicleIn, VehicleOut,
@@ -59,13 +59,15 @@ import advisor
 import auth
 import change_requests
 import chat_llm
+import consent
+import explain
 import farmer_upload
 import notify
 import phones
 import push
 import whatsapp_service
 import roads
-from change_requests import ApproveIn, ChangeError, ChatIn, IdsIn, RejectIn, WindowIn
+from change_requests import ApproveIn, AssistConfirmIn, AssistIn, ChangeError, ChatIn, IdsIn, RejectIn, WindowIn
 from visualization_adapter import ALGO_KEYS, build_plan_visualization
 
 VEHICLE_TYPES_BY_NAME = {t[0]: t for t in VEHICLE_TYPES}
@@ -702,6 +704,24 @@ def plan_diff(plan_id: int, old_plan_id: int):
     return advisor.diff_plans(get_plan(old_plan_id), get_plan(plan_id))
 
 
+@app.get("/plan/{plan_id}/explain")
+def plan_explain(plan_id: int, old_plan_id: Optional[int] = None, farmer_id: Optional[int] = None):
+    """Why the plan looks the way it does (see explain.py): per-farmer reasons for the vehicle, mandi or no haul, how
+    refrigeration shaped it, pools nobody could serve (escalated to the operator), and what changed since a previous
+    plan. old_plan_id defaults to the plan computed just before this one. Built only from the stored plan."""
+    plan = get_plan(plan_id)
+    if old_plan_id is None:
+        with get_conn() as conn:
+            prev = conn.execute("SELECT id FROM plan_runs WHERE id < %s ORDER BY id DESC LIMIT 1", (plan_id,)).fetchone()
+        old_plan_id = prev["id"] if prev else None
+    old = get_plan(old_plan_id) if old_plan_id is not None else None
+    try:
+        out = explain.explain_plan(plan, old, farmer_id)
+    except KeyError:
+        raise HTTPException(404, f"Farmer {farmer_id} is not part of plan {plan_id}.")
+    return {"plan_id": plan_id, "compared_with_plan_id": old_plan_id, **out}
+
+
 @app.get("/plan/{plan_id}/driver-sheet/{vehicle_id}")
 def plan_driver_sheet(plan_id: int, vehicle_id: int):
     """One vehicle's trips in order (stops, planned arrival times, kg to collect, map links) for the driver."""
@@ -874,7 +894,32 @@ def farmer_me(response: Response, farmer_id: int = Depends(auth.current_farmer))
         # they left the plan (cancel approved): a small card so the app can say so and offer to rejoin
         card = {"farmer_id": farmer_id, "status": "withdrawn", "fpo_phone": os.environ.get("FPO_PHONE") or None}
     card["phone"] = phones.status(farmer_id)       # lets the app ask for a number only when there is none
+    card["consent"] = consent.state(farmer_id)     # lets the app ask before the first AI message, and keep asking only when the notice changes
     return card
+
+
+# ---- privacy and consent (consent.py). The farmer id is always the token's, never a parameter.
+@app.get("/farmer/consent")
+def farmer_consent(response: Response, farmer_id: int = Depends(auth.current_farmer)):
+    response.headers["Cache-Control"] = "no-store"
+    return {**consent.state(farmer_id), "notice": consent.NOTICE}
+
+
+@app.post("/farmer/consent")
+def farmer_consent_set(body: ConsentIn, farmer_id: int = Depends(auth.current_farmer)):
+    return consent.record(farmer_id, body.version, body.ai, body.voice)
+
+
+@app.delete("/farmer/consent")
+def farmer_consent_withdraw(farmer_id: int = Depends(auth.current_farmer)):
+    """Withdraws every consent and deletes this farmer's chat memory. Their plan and payout are not touched."""
+    return consent.withdraw(farmer_id)
+
+
+@app.get("/consents")
+def admin_consents():
+    """Admin: how many farmers have allowed AI / voice, declined, withdrawn or need to be asked again."""
+    return consent.summary()
 
 
 @app.get("/farmer/push/key")
@@ -985,6 +1030,10 @@ def farmer_chat(body: ChatIn, farmer_id: int = Depends(auth.current_farmer)):
         history = change_requests.load_context(conn, farmer_id) if body.message is not None else []
     if current is None:
         raise HTTPException(404, "You are not part of this plan.")
+    if body.structured is None and not consent.ai_allowed(farmer_id):
+        # free text goes to an AI service, so it needs the farmer's yes. The form never does, so it stays open.
+        return JSONResponse({"detail": "Please allow the AI assistant first, or use the form.", "code": "consent_required"},
+                            status_code=403)
     if not change_requests.rate_limit_ok(farmer_id):
         raise HTTPException(429, "Too many messages. Please wait a while, or call your FPO.",
                             headers={"Retry-After": "3600"})
@@ -1075,6 +1124,95 @@ def _published_id_or_409(conn) -> int:
     if pid is None:
         raise HTTPException(409, "No plan has been published yet.")
     return pid
+
+
+# ---- assisted farmer mode: an operator makes a request for a farmer who cannot (or would rather not) use the app.
+# Same steps as the farmer's own: draft -> read back to the farmer -> their agreement -> waits for approval in the
+# queue below, marked as made by the operator. Nothing here changes a plan.
+@app.get("/assist/farmer/{farmer_id}")
+def assist_farmer(farmer_id: int):
+    """What the operator needs on screen before typing: this farmer's current numbers, and whether the AI may read
+    what is typed for them. No phone number or PIN."""
+    with get_conn() as conn:
+        cur = change_requests.fetch_current(conn, farmer_id)
+        if cur is None:
+            raise HTTPException(404, f"Farmer {farmer_id} is not in the plan data.")
+        crop = conn.execute("SELECT crop FROM farmers WHERE id = %s", (farmer_id,)).fetchone()["crop"]
+        waiting = [r for r in change_requests.list_for_farmer(conn, farmer_id) if r["status"] == "pending"]
+        out = {"farmer_id": farmer_id, "crop": crop, "active": cur["active"],
+               "current": {"qty": change_requests.fmt_value("qty_kg", cur["qty_kg"]),
+                           "ready": change_requests.fmt_value("ready_hr", cur["ready_hr"]),
+                           "deadline": change_requests.fmt_value("deadline_hr", cur["deadline_hr"])},
+               "window_open": change_requests.window_open(conn),
+               "published_plan_id": change_requests.published_plan_id(conn),
+               "waiting": waiting}
+        conn.commit()
+    out["ai_allowed"] = consent.ai_allowed(farmer_id)
+    return out
+
+
+@app.post("/assist/preview")
+def assist_preview(body: AssistIn):
+    """Understand what the operator typed (or the form they filled) for this farmer. Like POST /farmer/chat: `status`
+    is confirm (a draft was saved: read `read_back` to the farmer, then POST /assist/{request_id}/confirm), clarify,
+    invalid or llm_unavailable (use the form). Free text goes to an AI service, so it needs the farmer's yes: either
+    already given in the app or said now (`farmer_allows_ai`), which is recorded like any other."""
+    fid = body.farmer_id
+    with get_conn() as conn:
+        if not change_requests.window_open(conn):
+            raise HTTPException(409, "Changes are closed right now.")
+        if change_requests.published_plan_id(conn) is None:
+            raise HTTPException(409, "No plan has been published yet, so there is nothing to change.")
+        current = change_requests.with_card(change_requests.fetch_current(conn, fid), change_requests.published_card(conn, fid))
+        clock = change_requests.get_clock(conn)
+    if current is None:
+        raise HTTPException(404, f"Farmer {fid} is not part of this plan.")
+    if body.structured is None and not consent.ai_allowed(fid):
+        if not body.farmer_allows_ai:
+            return JSONResponse({"detail": "Ask the farmer if the AI assistant may read what you type, or use the form.",
+                                 "code": "consent_required"}, status_code=403)
+        consent.record_assisted(fid)
+    if body.structured is not None:
+        parse, raw = body.structured, "[form]"
+    else:
+        try:
+            parse, raw = chat_llm.parse_message(body.message, current, [], clock.today), body.message
+        except chat_llm.LLMUnavailable:
+            return {"status": "llm_unavailable", "message": "The AI could not read that right now. Use the form instead."}
+    if not parse.changes and not parse.participation and not parse.pool_join:
+        return {"status": "clarify", "code": "llm" if parse.clarify else "empty", "message": parse.clarify or
+                "I can only change quantity, ready time, deadline, whether the farmer sells, or join the pooling if their trader pays less."}
+    try:
+        proposed = change_requests.resolve(parse, current, clock)
+    except ChangeError as e:
+        return {"status": "invalid", "code": e.code, "params": e.params, "message": str(e)}
+    with get_conn() as conn:
+        request_id = change_requests.create_draft(conn, fid, raw, parse, current, proposed, assisted_by=body.operator)
+        conn.commit()
+    return {"status": "confirm", "request_id": request_id, "farmer_id": fid, "assisted_by": body.operator,
+            "changes": change_requests.change_lines(current, proposed), "summary": change_requests.summary(current, proposed),
+            "read_back": change_requests.read_back(current, proposed)}
+
+
+@app.post("/assist/{request_id}/confirm")
+def assist_confirm(request_id: int, body: AssistConfirmIn):
+    """The farmer heard the read-back and agreed (`how`: read_back_in_person or read_back_by_phone). The request now
+    waits for approval like any other, marked as made by the operator, with how and when the farmer agreed."""
+    with get_conn() as conn:
+        if not change_requests.window_open(conn):
+            raise change_requests.RequestConflict("Changes are closed right now.", "closed")
+        out = change_requests.confirm(conn, change_requests.request_owner(conn, request_id), request_id, assisted_how=body.how)
+        conn.commit()
+    return out
+
+
+@app.post("/assist/{request_id}/cancel")
+def assist_cancel(request_id: int):
+    """The farmer did not agree, or the operator made a mistake: throw the draft away."""
+    with get_conn() as conn:
+        change_requests.discard_assisted_draft(conn, request_id)
+        conn.commit()
+    return {"id": request_id, "status": "discarded"}
 
 
 @app.get("/change-requests")
@@ -1319,7 +1457,7 @@ def reset_data():
     afterwards gets clean IDs starting from 1."""
     tables = ("sensor_readings", "plan_runs", "farmers", "vehicles", "markets",
               "farmer_credentials", "published_plan", "farmer_phones", "phone_otps", "notification_log", "push_subscriptions",
-              "change_requests", "change_window", "chat_context")
+              "change_requests", "change_window", "chat_context", "farmer_consent_log")
     with get_conn() as conn:
         cleared = {}
         for table in tables:

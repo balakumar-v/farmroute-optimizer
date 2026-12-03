@@ -1,5 +1,6 @@
 import { useMemo, useState, type ReactNode } from "react";
 import { FairnessPanel } from "../components/FairnessPanel";
+import { ExplainPanel } from "../components/ExplainPanel";
 import { FleetUsagePanel } from "../components/FleetUsagePanel";
 import { TemperaturePanel } from "../components/TemperaturePanel";
 import { Icon } from "../components/Icon";
@@ -177,6 +178,7 @@ export function PlanView({ go }: { go: (v: ViewName) => void }) {
         {plan.realistic_baselines?.temperature && <TemperaturePanel t={plan.realistic_baselines.temperature} />}
 
         <FleetUsagePanel planId={plan.id} />
+        <ExplainPanel planId={plan.id} />
         <FairnessPanel planId={plan.id} />
 
         {spoilText && (

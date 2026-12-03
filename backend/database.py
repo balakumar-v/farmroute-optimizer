@@ -184,7 +184,8 @@ CREATE TABLE IF NOT EXISTS change_requests (
     decided_by TEXT
 );
 -- One live draft and one pending request per farmer: a newer one replaces the older.
-CREATE UNIQUE INDEX IF NOT EXISTS change_requests_one_pending ON change_requests (farmer_id) WHERE status = 'pending';
+-- (There used to be a one-pending-request-per-farmer index here. It is dropped below, and creating it first made
+-- startup fail on any database where a farmer had two waiting requests, which the app allows.)
 CREATE UNIQUE INDEX IF NOT EXISTS change_requests_one_draft ON change_requests (farmer_id) WHERE status = 'draft';
 
 -- Whether farmers may send change requests right now (the admin closes it when dispatch starts). A single row
@@ -213,6 +214,25 @@ CREATE TABLE IF NOT EXISTS chat_context (
     turns TEXT NOT NULL,              -- JSON: [{"role": "user" | "assistant", "content": "..."}]
     updated_at DOUBLE PRECISION NOT NULL
 );
+-- What each farmer agreed to (consent.py). Append-only: a farmer's state is their newest row; rows are never edited.
+CREATE TABLE IF NOT EXISTS farmer_consent_log (
+    id BIGSERIAL PRIMARY KEY,
+    farmer_id INTEGER NOT NULL,
+    version TEXT NOT NULL,            -- the privacy notice they saw
+    ai BOOLEAN NOT NULL,              -- AI may read their typed or spoken requests
+    voice BOOLEAN NOT NULL,           -- the browser's speech service may hear them (only with ai)
+    action TEXT NOT NULL,             -- grant | decline | withdraw
+    at DOUBLE PRECISION NOT NULL
+);
+CREATE INDEX IF NOT EXISTS farmer_consent_log_farmer ON farmer_consent_log (farmer_id, id DESC);
+-- Assisted farmer mode: an FPO operator can make a request on a farmer's behalf (change_requests.py).
+-- Who made it, and how the farmer agreed, stay on the row for the audit trail.
+ALTER TABLE change_requests ADD COLUMN IF NOT EXISTS submitted_by TEXT NOT NULL DEFAULT 'farmer';   -- farmer | operator
+ALTER TABLE change_requests ADD COLUMN IF NOT EXISTS assisted_by TEXT;           -- the operator's name, when submitted_by = operator
+ALTER TABLE change_requests ADD COLUMN IF NOT EXISTS assist_how TEXT;            -- read_back_in_person | read_back_by_phone
+ALTER TABLE change_requests ADD COLUMN IF NOT EXISTS assisted_at DOUBLE PRECISION;   -- when the farmer agreed to the read-back
+-- A consent row may be recorded by an operator while the farmer is present (still the farmer's yes, said aloud).
+ALTER TABLE farmer_consent_log ADD COLUMN IF NOT EXISTS via TEXT NOT NULL DEFAULT 'farmer';          -- farmer | operator
 """
 
 

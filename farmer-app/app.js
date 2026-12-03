@@ -74,6 +74,14 @@ ta: {
  dMany:"{n} நாட்கள் கழித்து",sS:"இனி தேவையில்லை",cMax:"உங்களுக்கு ஏற்கனவே பல கோரிக்கைகள் காத்திருக்கின்றன. ஒன்றை ரத்து செய்யுங்கள்.",cDup:"இதையே நீங்கள் ஏற்கனவே கேட்டுவிட்டீர்கள்.",e7:"நீங்கள் ஏற்கனவே இந்தத் திட்டத்திலிருந்து வெளியே உள்ளீர்கள்.",e8:"நீங்கள் ஏற்கனவே இந்தத் திட்டத்தில் உள்ளீர்கள்.",e9:"நீங்கள் இப்போது இந்தத் திட்டத்தில் இல்லை. முதலில் மீண்டும் சேரச் சொல்லுங்கள்.",e10:"அந்த நாள் திட்டம் தொடங்கும் முன் உள்ளது.",e11:"அந்த நாளை இப்போது கணக்கிட முடியவில்லை. தயவுசெய்து நாள் இல்லாமல் நேரத்தைச் சொல்லுங்கள்.",fCancel:"இந்த முறை நான் விற்க மாட்டேன்",wT:"இந்த முறை நீங்கள் விற்கவில்லை",wB:"உங்கள் FPO உங்களை இந்தத் திட்டத்திலிருந்து நீக்கிவிட்டார். இது தவறு என்றால் உங்கள் FPO-வை அழையுங்கள். மீண்டும் விற்க விரும்பினால் மீண்டும் சேரச் சொல்லுங்கள்.",
  wBtn:"நான் மீண்டும் விற்க விரும்புகிறேன்",cDay:"நாள்",dNone:"திட்டத்தின் நாள்",dToday:"இன்று",dTom:"நாளை",dAfter:"நாளை மறுநாள்"
 }};
+// ---- Privacy and consent (backend consent.py). CONSENT_V must equal consent.CURRENT_VERSION; a test checks it.
+const CONSENT_V = "2026-12-v1";
+const CN = {
+ en: { cnT:"Before you ask for a change", cnWhat:"If you type or speak a request, an AI service reads it to find out what you want to change. You always check it before it goes to your FPO.", cnNot:"We do not send your name, farmer ID, phone number or PIN to the AI.", cnVoice:"Also let me speak my request. Your phone's online speech service will hear your voice. We only get the words.", cnNoForm:"If you say no, you can still ask for changes with the form.", cnKeep:"Your last few messages are kept for 10 minutes. You can take your permission back at any time under Privacy.", cnYes:"Yes, allow", cnNo:"No, use the form", cnAsk:"Allow the AI assistant to read my messages", cnOld:"This app is out of date. Please close it and open it again.", pvL:"Privacy", pvT:"Your privacy", pvAiOn:"AI assistant: allowed", pvAiOff:"AI assistant: not allowed", pvVoOn:"Speaking: allowed", pvVoOff:"Speaking: not allowed", pvDate:"Saved on {d}", pvWd:"Take back my permission", pvAllow:"Change my choice", pvGone:"Done. Your permission is taken back and your saved messages are deleted. Your plan and payout have not changed.", asBy:"Sent for you by {n} at your FPO" },
+ te: { cnT:"మార్పు అడగడానికి ముందు", cnWhat:"మీరు మార్పు కోసం టైప్ చేసినా, చెప్పినా, మీకు ఏమి కావాలో తెలుసుకోవడానికి ఒక AI సేవ దాన్ని చదువుతుంది. మీ FPOకి వెళ్ళే ముందు మీరు ఎప్పుడూ దాన్ని సరిచూసుకుంటారు.", cnNot:"మీ పేరు, రైతు ID, ఫోన్ నంబర్, PIN ను AIకి మేము పంపము.", cnVoice:"నా అభ్యర్థనను మాట్లాడి చెప్పడానికి కూడా అనుమతించు. మీ ఫోన్ ఆన్‌లైన్ స్పీచ్ సేవ మీ గొంతు వింటుంది. మాకు పదాలు మాత్రమే వస్తాయి.", cnNoForm:"మీరు వద్దంటే, ఫారంతో మార్పులు అడగవచ్చు.", cnKeep:"మీ చివరి కొన్ని సందేశాలు 10 నిమిషాలు ఉంచబడతాయి. గోప్యత విభాగంలో ఎప్పుడైనా మీ అనుమతిని వెనక్కి తీసుకోవచ్చు.", cnYes:"అవును, అనుమతిస్తాను", cnNo:"వద్దు, ఫారం వాడతాను", cnAsk:"నా సందేశాలు చదవడానికి AI సహాయకుడిని అనుమతించు", cnOld:"ఈ యాప్ పాతది. దయచేసి మూసివేసి మళ్లీ తెరవండి.", pvL:"గోప్యత", pvT:"మీ గోప్యత", pvAiOn:"AI సహాయకుడు: అనుమతి ఉంది", pvAiOff:"AI సహాయకుడు: అనుమతి లేదు", pvVoOn:"మాట్లాడటం: అనుమతి ఉంది", pvVoOff:"మాట్లాడటం: అనుమతి లేదు", pvDate:"{d} న సేవ్ చేయబడింది", pvWd:"నా అనుమతిని వెనక్కి తీసుకో", pvAllow:"నా ఎంపిక మార్చు", pvGone:"పూర్తయింది. మీ అనుమతి వెనక్కి తీసుకోబడింది, మీ సేవ్ చేసిన సందేశాలు తొలగించబడ్డాయి. మీ ప్లాన్, చెల్లింపు మారలేదు.", asBy:"మీ FPOలోని {n} మీ తరపున పంపారు" },
+ hi: { cnT:"बदलाव माँगने से पहले", cnWhat:"आप बदलाव के लिए लिखें या बोलें, तो एक AI सेवा उसे पढ़कर समझती है कि आप क्या बदलना चाहते हैं। आपके FPO को जाने से पहले आप उसे हमेशा जाँच लेते हैं।", cnNot:"हम आपका नाम, किसान ID, फ़ोन नंबर या PIN AI को नहीं भेजते।", cnVoice:"मुझे बोलकर अनुरोध करने की भी अनुमति दें। आपके फ़ोन की ऑनलाइन आवाज़ सेवा आपकी आवाज़ सुनेगी। हमें सिर्फ़ शब्द मिलते हैं।", cnNoForm:"मना करने पर भी आप फ़ॉर्म से बदलाव माँग सकते हैं।", cnKeep:"आपके पिछले कुछ संदेश 10 मिनट तक रखे जाते हैं। आप गोपनीयता में कभी भी अपनी अनुमति वापस ले सकते हैं।", cnYes:"हाँ, अनुमति है", cnNo:"नहीं, फ़ॉर्म इस्तेमाल करें", cnAsk:"AI सहायक को मेरे संदेश पढ़ने की अनुमति दें", cnOld:"यह ऐप पुराना है। कृपया इसे बंद करके फिर खोलें।", pvL:"गोपनीयता", pvT:"आपकी गोपनीयता", pvAiOn:"AI सहायक: अनुमति है", pvAiOff:"AI सहायक: अनुमति नहीं", pvVoOn:"बोलना: अनुमति है", pvVoOff:"बोलना: अनुमति नहीं", pvDate:"{d} को सहेजा गया", pvWd:"मेरी अनुमति वापस लें", pvAllow:"मेरा चुनाव बदलें", pvGone:"हो गया। आपकी अनुमति वापस ले ली गई और आपके सहेजे संदेश मिटा दिए गए। आपका प्लान और भुगतान नहीं बदला है।", asBy:"आपके FPO के {n} ने आपकी ओर से भेजा" },
+ ta: { cnT:"மாற்றம் கேட்பதற்கு முன்", cnWhat:"நீங்கள் மாற்றத்தைத் தட்டச்சு செய்தாலும் பேசினாலும், நீங்கள் என்ன மாற்ற விரும்புகிறீர்கள் என்பதை அறிய ஒரு AI சேவை அதைப் படிக்கும். உங்கள் FPO-விற்குச் செல்லும் முன் நீங்கள் எப்போதும் சரிபார்க்கலாம்.", cnNot:"உங்கள் பெயர், விவசாயி ID, தொலைபேசி எண், PIN ஆகியவற்றை AI-க்கு நாங்கள் அனுப்புவதில்லை.", cnVoice:"என் கோரிக்கையைப் பேசிச் சொல்லவும் அனுமதி. உங்கள் போனின் ஆன்லைன் பேச்சுச் சேவை உங்கள் குரலைக் கேட்கும். எங்களுக்கு வார்த்தைகள் மட்டுமே கிடைக்கும்.", cnNoForm:"வேண்டாம் என்றாலும் படிவம் மூலம் மாற்றங்களைக் கேட்கலாம்.", cnKeep:"உங்கள் கடைசி சில செய்திகள் 10 நிமிடங்கள் வைக்கப்படும். தனியுரிமை பகுதியில் எப்போது வேண்டுமானாலும் அனுமதியைத் திரும்பப் பெறலாம்.", cnYes:"ஆம், அனுமதிக்கிறேன்", cnNo:"வேண்டாம், படிவம் பயன்படுத்துகிறேன்", cnAsk:"என் செய்திகளைப் படிக்க AI உதவியாளரை அனுமதி", cnOld:"இந்த ஆப் பழையது. தயவுசெய்து மூடி மீண்டும் திறக்கவும்.", pvL:"தனியுரிமை", pvT:"உங்கள் தனியுரிமை", pvAiOn:"AI உதவியாளர்: அனுமதி உள்ளது", pvAiOff:"AI உதவியாளர்: அனுமதி இல்லை", pvVoOn:"பேசுதல்: அனுமதி உள்ளது", pvVoOff:"பேசுதல்: அனுமதி இல்லை", pvDate:"{d} அன்று சேமிக்கப்பட்டது", pvWd:"என் அனுமதியைத் திரும்பப் பெறு", pvAllow:"என் தேர்வை மாற்று", pvGone:"முடிந்தது. உங்கள் அனுமதி திரும்பப் பெறப்பட்டு, சேமித்த செய்திகள் நீக்கப்பட்டன. உங்கள் திட்டமும் பணமும் மாறவில்லை.", asBy:"உங்கள் FPO-வின் {n} உங்கள் சார்பாக அனுப்பினார்" } };
+for (const k in CN) Object.assign(L[k], CN[k]);
 const CROP = { te:{tomato:"టమాటా",onion:"ఉల్లిపాయ",potato:"బంగాళాదుంప",cauliflower:"కాలిఫ్లవర్",mango:"మామిడి",spinach:"పాలకూర"}, hi:{tomato:"टमाटर",onion:"प्याज",potato:"आलू",cauliflower:"फूलगोभी",mango:"आम",spinach:"पालक"}, ta:{tomato:"தக்காளி",onion:"வெங்காயம்",potato:"உருளைக்கிழங்கு",cauliflower:"காலிஃபிளவர்",mango:"மாம்பழம்",spinach:"பசலைக்கீரை"} };
 const SPEECH = { en:"en-IN", te:"te-IN", hi:"hi-IN", ta:"ta-IN" };
 const IC = { eye:'<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>', eyeoff:'<path d="M3 3l18 18M10.6 5.1A9.7 9.7 0 0 1 12 5c6.5 0 10 7 10 7a17 17 0 0 1-3.2 4M6.5 6.6A16.6 16.6 0 0 0 2 12s3.5 7 10 7c1.7 0 3.2-.4 4.5-1M9.9 9.9a3 3 0 0 0 4.2 4.2"/>', mic:'<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/>', chat:'<path d="M4 5h16v11H9l-5 4V5z"/>', stop:'<rect x="6" y="6" width="12" height="12" rx="2"/>', truck:'<path d="M3 7h11v9H3zM14 10h4l3 3v3h-7"/><circle cx="7" cy="17" r="1.6"/><circle cx="17" cy="17" r="1.6"/>', sp:'<path d="M4 9v6h4l5 4V5L8 9H4z"/><path d="M16 9a4 4 0 010 6"/>', pin:'<path d="M12 21s6-5.5 6-10a6 6 0 10-12 0c0 4.5 6 10 6 10z"/><circle cx="12" cy="11" r="2"/>', phone:'<path d="M5 4h4l2 5-2.5 1.5a11 11 0 005 5L15 13l5 2v4a2 2 0 01-2 2A16 16 0 013 6a2 2 0 012-2z"/>', off:'<path d="M2 8.8a15 15 0 0120 0M5 12.5a10 10 0 0114 0M8.5 16a5 5 0 017 0M12 19.5v.5M3 3l18 18"/>', alert:'<circle cx="12" cy="12" r="9"/><path d="M12 7v6M12 16.5v.5"/>', lock:'<rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 018 0v3"/>', clock:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>', user:'<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0116 0"/>' };
@@ -115,6 +123,8 @@ const authed = (p, o = {}) => fetch(API + p, { ...o, headers: { "Content-Type": 
 function views() {
   const c = S.card;
   if (S.view === "chat") return chatView();
+  if (S.view === "consent") return consentView();
+  if (S.view === "privacy") return privacyView();
   if (S.view === "login") return `<div class="body"><div class="row"><span class="note">Farmroute</span>${langBar()}</div><h1 class="mid" style="margin:18px 0 0">${t("login")}</h1><span class="note" style="font-size:17px">${t("help")}</span>
    <label>${t("id")}<input id="fid" name="farmer-id" inputmode="numeric" autocomplete="off" value="${esc(localStorage.fid || "")}"></label><div class="col" style="gap:6px"><label for="pin">${t("pin")}</label><div style="position:relative"><input id="pin" name="farmer-pin" inputmode="numeric" maxlength="6" type="password" autocomplete="new-password" style="padding-right:64px"><button type="button" class="eye" data-act="pinEye" aria-label="${esc(t("eyeOn"))}" aria-pressed="false">${ic("eye")}</button></div></div>
    ${S.err ? `<div class="err" role="alert">${esc(S.err)}</div>` : ""}<div class="col" style="margin-top:auto;gap:12px">${instUI()}${btn("login", t("login"), "green")}</div></div>`;
@@ -156,7 +166,7 @@ function views() {
    <div class="body" style="flex:none">${c.changed && c.changed.length ? `<div class="ban"><b>${t("changed")}</b></div>` : ""}${money}
    ${st === "farmgate" ? `<div class="note" style="font-size:16px">${t("perkg", { v: rs(door) })}</div>` : ""}${st === "unserved" ? `<div class="note" style="font-size:16px">${t("askF")}</div>${callBtn()}` : ""}
    ${st === "hauled" ? lis("amber") : btn("quote", t("offer"), "amber") + lis("line")}${st === "hauled" ? btn("quote", t("offer"), "line") : ""}</div></div>${day}
-   <div class="foot" style="padding:0 20px calc(24px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:6px;margin-top:auto;padding-top:26px"><button class="link" data-act="slip" style="justify-content:space-between;border-top:1px solid #D5DED8;width:100%;min-height:52px;font-size:17px;color:#14231B;font-weight:400">${t("how")} <span aria-hidden="true">›</span></button>${phoneRow(c)}${pushRow()}${instUI()}${upd()}<button class="link" data-act="logout" style="font-weight:400">${t("out")}</button></div></div>`;
+   <div class="foot" style="padding:0 20px calc(24px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:6px;margin-top:auto;padding-top:26px"><button class="link" data-act="slip" style="justify-content:space-between;border-top:1px solid #D5DED8;width:100%;min-height:52px;font-size:17px;color:#14231B;font-weight:400">${t("how")} <span aria-hidden="true">›</span></button>${phoneRow(c)}${pushRow()}${instUI()}${upd()}<button class="link" data-act="pvOpen" style="font-weight:400">${t("pvL")}</button><button class="link" data-act="logout" style="font-weight:400">${t("out")}</button></div></div>`;
 }
 function render() { $("#app").className = S.view === "card" && S.card && S.card.status === "hauled" ? "wide" : ""; $("#app").innerHTML = views(); document.documentElement.lang = S.lang; if (S.view === "quote") $("#q").addEventListener("input", verdict); fab(); chatFocus(); }
 function verdict() {
@@ -323,6 +333,54 @@ async function phRemove() {
     if (r.ok) { S.card.phone = { registered: false, masked: null }; localStorage.card = JSON.stringify(S.card); localStorage[skipKey()] = Date.now(); render(); toast(t("phOff")); }
   } catch { toast(t("net")); }
 }
+// ---- consent state for this farmer comes with the card (GET /farmer/me -> consent); the phone only asks when it has to.
+const cn = () => (S.card && S.card.consent) || {};
+const aiOk = () => !!cn().ai, voiceOk = () => !!cn().voice;
+function openConsent(voice) {   // the privacy question: before the first AI message, when the notice changed, or from Privacy
+  stopRec(true); hush(); S.err = ""; S.cn = { voice: !!voice || voiceOk(), busy: false, from: S.view }; S.view = "consent"; render();
+}
+async function cnSend(ai) {
+  const n = S.cn || (S.cn = {}); if (n.busy) return;
+  const box = $("#cnv"); n.voice = !!(box && box.checked); n.busy = true; S.err = "";
+  const x = await cApi("/farmer/consent", "POST", { version: CONSENT_V, ai, voice: ai && n.voice });
+  n.busy = false;
+  if (!x) { S.err = t("net"); return render(); }
+  if (x.r.status === 401) { ex(); return render(); }
+  if (x.r.status === 409) { S.err = t("cnOld"); return render(); }
+  if (!x.r.ok) { S.err = t("cFail"); return render(); }
+  S.card.consent = x.j; localStorage.card = JSON.stringify(S.card);
+  if (n.from === "privacy") { S.view = "privacy"; return render(); }
+  const C = CH(); C.msgs = []; C.draft = null; C.form = !x.j.ai; C.focus = true; S.view = "chat"; render(); chatReqs();
+}
+async function pvWd() {   // take everything back; the server also deletes this farmer's saved chat messages
+  stopRec(true);
+  try {
+    const r = await authed("/farmer/consent", { method: "DELETE" });
+    if (r.status === 401) { ex(); return render(); }
+    if (!r.ok) return toast(t("cFail"));
+    S.card.consent = await r.json(); localStorage.card = JSON.stringify(S.card); S.chat = null; render(); toast(t("pvGone"));
+  } catch { toast(t("net")); }
+}
+function consentView() {
+  const n = S.cn || {}, err = S.err ? `<div class="err" role="alert">${esc(S.err)}</div>` : "", say = k => `<span style="font-size:19px;color:#3E5247">${t(k)}</span>`;
+  return `<div class="body"><div class="row"><button class="link" data-act="home">\u2039 ${t("back")}</button>${langBar()}</div>
+    <div class="ico" style="margin-top:12px">${ic("lock")}</div><h1 class="mid" style="font-size:30px;margin:6px 0 0">${t("cnT")}</h1>
+    <div class="col" style="gap:14px">${say("cnWhat")}${say("cnNot")}
+    ${SR ? `<label style="flex-direction:row;align-items:flex-start;gap:12px;font-weight:400;font-size:19px"><input id="cnv" type="checkbox"${n.voice ? " checked" : ""} style="width:30px;min-height:30px;padding:0;flex:none;margin-top:2px"><span>${t("cnVoice")}</span></label>` : ""}
+    ${say("cnNoForm")}${say("cnKeep")}</div>
+    ${err}<div class="col" style="margin-top:auto;gap:12px">${btn("cnYes", t("cnYes"), "green")}${btn("cnNo", t("cnNo"), "line")}</div></div>`;
+}
+function privacyView() {
+  const c = cn(), say = k => `<span style="font-size:18px;color:#3E5247">${t(k)}</span>`;
+  const when = c.at ? new Date(c.at * 1000).toLocaleDateString((S.lang === "en" ? "en" : S.lang) + "-IN", { day: "numeric", month: "short", year: "numeric" }) : "";
+  return `<div class="body"><div class="row"><button class="link" data-act="home">\u2039 ${t("back")}</button>${langBar()}</div>
+    <div class="ico" style="margin-top:12px">${ic("lock")}</div><h1 class="mid" style="font-size:30px;margin:6px 0 0">${t("pvT")}</h1>
+    <section class="slip" style="padding-top:12px"><div style="padding-top:8px;font-size:20px"><b>${t(c.ai ? "pvAiOn" : "pvAiOff")}</b></div>
+      <div style="padding-top:8px;font-size:20px"><b>${t(c.voice ? "pvVoOn" : "pvVoOff")}</b></div>
+      ${when ? `<div class="note" style="padding-top:8px;order:0">${t("pvDate", { d: esc(when) })}</div>` : ""}</section>
+    <div class="col" style="gap:12px">${say("cnWhat")}${say("cnNot")}${say("cnKeep")}</div>
+    <div class="col" style="margin-top:auto;gap:12px">${c.ai ? btn("pvWd", t("pvWd"), "amber") : ""}${btn("cnOpen", t("pvAllow"), c.ai ? "line" : "green")}</div></div>`;
+}
 // ---- Asking the FPO for a change. The farmer types (or fills a form); the server works out the new numbers, the
 // farmer confirms, and the FPO decides. Nothing here changes the plan: the card only changes when the FPO approves.
 const FLD = { qty_kg: "fQty", ready_hr: "fReady", deadline_hr: "fDead" };
@@ -356,6 +414,7 @@ function stopRec(drop) {   // drop: throw away what was heard (the screen change
 }
 function cMic() {
   const C = CH(); if (!SR || C.busy) return;
+  if (!voiceOk()) return openConsent(true);   // speaking is its own permission
   if (REC) return stopRec();   // tap again: stop, and keep what was heard
   const base = ($("#cq") ? $("#cq").value : C.text).trim(); let heard = "";
   const r = new SR(); r.lang = SPEECH[S.lang] || "en-IN"; r.interimResults = true; r.continuous = false; r.maxAlternatives = 1;
@@ -383,14 +442,14 @@ function chatView() {
   const hk = time ? { set: "hTs", more: "hTm", less: "hTl" } : { set: "hQs", more: "hQm", less: "hQl" };
   const bottom = C.busy ? `<div class="note" role="status" style="font-size:17px">${t("cBusy")}</div>`
     : d ? `<section class="slip" style="padding-top:12px"><b>${t("cUnd")}</b>${d.lines.map(l => `<div style="padding-top:10px;font-size:20px">${lineTxt(l)}</div>`).join("")}</section>${btn("cYes", t("cYes"), "green")}${btn("cNo", t("cNo"), "line")}`
-    : C.form ? (() => {
+    : C.form || !aiOk() ? (() => {
       const out = !!(S.card && S.card.status === "withdrawn"), fld = out ? "rejoin" : f.field, tm = fld === "ready_hr" || fld === "deadline_hr", canJoin = !!(S.card && S.card.status === "farmgate");
       const opts = out ? `<option value="rejoin" selected>${t("wBtn")}</option>`
         : Object.keys(FLD).map(k => opt(k, FLD[k], f.field)).join("") + opt("cancel", "fCancel", f.field) + (canJoin ? opt("join", "fJoin", f.field) : "");
       const more = out || fld === "cancel" ? "" : fld === "join" ? `<label>${t("cQuote")}<input id="cv" type="number" inputmode="decimal" step="any" min="0" value="${esc(f.v)}" style="letter-spacing:0"></label>` : `<label>${t("cHow")}<select id="ch">${["set", "more", "less"].map(k => opt(k, hk[k], f.how)).join("")}</select></label>
         ${tm && f.how === "set" ? `<label>${t("cDay")}<select id="cdy">${[["", "dNone"], ["today", "dToday"], ["tomorrow", "dTom"], ["day_after_tomorrow", "dAfter"]].map(([v, k]) => opt(v, k, f.day)).join("")}</select></label>` : ""}
         <label>${t("cVal")}<input id="cv" type="${time && f.how === "set" ? "time" : "number"}" inputmode="decimal" step="any" min="0" value="${esc(f.v)}" style="letter-spacing:0"></label>`;
-      return `<label>${t("cFld")}<select id="cf">${opts}</select></label>${more}${btn("cFormSend", t("cSend"), "green")}<button class="link" data-act="cTxtOn">${t("cTxt")}</button>`; })()
+      return `<label>${t("cFld")}<select id="cf">${opts}</select></label>${more}${btn("cFormSend", t("cSend"), "green")}${aiOk() ? `<button class="link" data-act="cTxtOn">${t("cTxt")}</button>` : `<button class="link" data-act="cnOpen">${t("cnAsk")}</button>`}`; })()
     : `<div class="col" style="gap:6px"><label for="cq" class="note" style="font-size:16px;order:0">${t("cHint")}</label>
       <div style="position:relative"><input id="cq" value="${esc(C.text)}" placeholder="${esc(t("cPh"))}" maxlength="300" autocomplete="off" style="letter-spacing:0;font-size:19px${SR ? ";padding-right:64px" : ""}">${SR ? `<button type="button" class="mic${C.mic === "on" ? " on" : ""}" data-act="cMic" aria-label="${esc(t("cMic"))}" aria-pressed="${C.mic === "on"}">${ic(C.mic === "on" ? "stop" : "mic")}</button>` : ""}</div>
       ${C.mic ? `<div class="note" role="status" style="font-size:17px;order:0">${t(C.mic === "on" ? "cMicOn" : C.mic)}</div>` : ""}</div>
@@ -398,6 +457,7 @@ function chatView() {
   const rs_ = (C.reqs || []).filter(r => r.status !== "draft");
   const reqs = !rs_.length ? "" : `<h2 style="font-size:22px;margin:8px 0 0">${t("cMine")}</h2>` + rs_.map(r => `<section class="slip" style="padding-top:10px">
       <div><b>${t(STW[r.status] || "cFail")}</b>${r.status === "rejected" && RSN[r.reason_code] ? ": " + t(RSN[r.reason_code]) : ""}</div>
+      ${r.submitted_by === "operator" ? `<div style="padding-top:6px;font-size:17px;color:#3E5247">${t("asBy", { n: esc(r.assisted_by || "") })}</div>` : ""}
       ${r.changes.map(l => `<div style="padding-top:6px">${lineTxt(l)}</div>`).join("")}
       ${r.status === "pending" ? `<button class="link" data-act="cWd" data-id="${r.id}">${t("cWd")}</button>` : ""}</section>`).join("");
   return `<div class="body"><div class="row"><button class="link" data-act="home">\u2039 ${t("back")}</button>${langBar()}</div>
@@ -422,6 +482,7 @@ async function chatReqs() {
 async function cChat(body) {   // text or form -> either a card to confirm, a question, a refusal, or "use the form"
   const C = CH(); C.busy = true; render();
   const x = await cApi("/farmer/chat", "POST", body); C.busy = false; C.focus = true;
+  if (x && x.r.status === 403 && x.j.code === "consent_required") { S.card.consent = { ...cn(), ai: false, voice: false, decided: false }; return openConsent(false); }
   if (!x || !x.r.ok) return cFail(C, x);
   const j = x.j;
   if (j.status === "confirm") { C.draft = { id: j.request_id, lines: j.changes }; C.focus = false; }
@@ -477,7 +538,8 @@ function withdrawnView(c) {
 }
 const CHAT = { cMic, qJoin() {   // from "check a trader's offer": hand that offer to the chat as a join-the-pooling request
     const q = parseFloat(($("#q") || {}).value); if (!(q > 0)) return; hush(); const C = CH(); C.msgs = []; C.draft = null; C.focus = false;
-    S.err = ""; S.view = "chat"; render(); chatReqs(); cChat({ structured: { pool_join: { quote_per_kg: q } } }); }, rejoin() { hush(); const C = CH(); C.msgs = []; C.draft = null; C.focus = false; S.err = ""; S.view = "chat"; render(); chatReqs(); cChat({ structured: { participation: "rejoin" } }); }, chat() { hush(); const C = CH(); C.focus = true; S.err = ""; S.view = "chat"; render(); chatReqs(); },
+    S.err = ""; S.view = "chat"; render(); chatReqs(); cChat({ structured: { pool_join: { quote_per_kg: q } } }); }, rejoin() { hush(); const C = CH(); C.msgs = []; C.draft = null; C.focus = false; S.err = ""; S.view = "chat"; render(); chatReqs(); cChat({ structured: { participation: "rejoin" } }); }, chat() { hush(); if (!cn().decided) return openConsent(false); const C = CH(); C.focus = true; C.form = !aiOk(); S.err = ""; S.view = "chat"; render(); chatReqs(); },
+  cnYes() { cnSend(true); }, cnNo() { cnSend(false); }, cnOpen() { openConsent(false); }, pvOpen() { hush(); S.err = ""; S.view = "privacy"; render(); }, pvWd,
   cSend, cFormSend, cYes, cNo, cWd, cFormOn() { CH().form = true; render(); }, cTxtOn() { const C = CH(); C.form = false; C.focus = true; render(); } };
 document.addEventListener("input", e => { const C = S.chat; if (!C) return; if (e.target.id === "cq") C.text = e.target.value; else if (e.target.id === "cv") C.f.v = e.target.value; });
 document.addEventListener("change", e => {   // the form's drop-downs change what kind of value the box takes

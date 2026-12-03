@@ -370,6 +370,7 @@ Full request and response shapes are in `backend/README.md`.
 | `GET /plan/{id}/fairness` | Who gains and how evenly: share gaining, gain spread, Gini, bottom-fifth share |
 | `GET /plan/{id}/fleet-usage` | Vehicles dispatched vs idle, average load % of capacity, hired trips, pools with no truck and why |
 | `GET /plan/{id}/diff/{old_plan_id}` | Which farmers a re-plan changed, and why |
+| `GET /plan/{id}/explain` | Plain-language reasons from the stored plan: why each farmer got their vehicle, mandi or no haul, how refrigeration shaped it, pools escalated to the operator, and what changed since the previous plan (`?old_plan_id=`, `?farmer_id=`) |
 | `GET /plan/{id}/driver-sheet/{vehicle_id}` | One vehicle's trips in order, with planned times, kg and map links |
 | `POST /sensors/reading`, `GET /sensors/readings` | Store ESP32 temperature and humidity readings |
 | `POST /reset` | Clear all data (including phone numbers and the message log) |
@@ -382,6 +383,9 @@ Full request and response shapes are in `backend/README.md`.
 | `GET /farmers/phones` | Admin: counts, masked numbers, SMS / WhatsApp provider status, recent sends. Full numbers are never returned |
 | `DELETE /farmers/phones?confirm=true`, `DELETE /farmers/{id}/phone` | Admin: clear every stored number (needs `confirm=true`), or one farmer's |
 | `POST /farmer/chat`, `POST /farmer/requests/{id}/confirm`, `.../withdraw`, `GET /farmer/requests` | Farmer asks for a change: what the server understood (nothing changes yet), confirm or withdraw, and that farmer's own requests (farmer token only) |
+| `GET /farmer/consent`, `POST /farmer/consent`, `DELETE /farmer/consent` | What this farmer agreed to (AI assistant, voice), with the notice version; record a yes or no; withdraw everything and delete their saved chat messages (farmer token only). `POST /farmer/chat` with free text answers `403 consent_required` until the farmer has said yes; the form never needs it |
+| `GET /consents` | Admin: how many farmers allowed AI / voice, declined, withdrew or must be asked again. Counts and ids only |
+| `GET /assist/farmer/{id}`, `POST /assist/preview`, `POST /assist/{request_id}/confirm`, `POST /assist/{request_id}/cancel` | Assisted farmer mode (admin): an operator looks up a farmer, enters the change (form, or typed text the AI reads, which needs the farmer's yes, said aloud and recorded), reads back `read_back`, and records how the farmer agreed (`read_back_in_person` / `read_back_by_phone`). The request then waits in the normal queue marked `submitted_by: operator` with the operator's name. Only the operator path can confirm an operator draft, and only the farmer's app can confirm a farmer's own |
 | `GET /change-requests`, `POST /change-requests/preview`, `.../approve`, `.../{id}/reject`, `GET/PUT /change-window` | Operator: review, preview, approve (one recompute and publish) or reject farmer change requests; open or close requests |
 
 </details>

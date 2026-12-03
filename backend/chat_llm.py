@@ -67,9 +67,21 @@ def _post(payload: dict) -> dict:
     return r.json()
 
 
+_DIGIT_RUN = re.compile(r"\+?\d[\d\s().-]{8,}\d")
+_EMAIL = re.compile(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+")
+
+
+def redact(text: str) -> str:
+    """Take out what the model never needs but a farmer might type or say: phone numbers, ID numbers (any run of
+    10 or more digits, spaces and dashes allowed) and e-mail addresses. Ordinary quantities and times are untouched.
+    A list of four or more numbers with no words between them would also be removed; farmers rarely say one."""
+    text = _EMAIL.sub("[removed]", text)
+    return _DIGIT_RUN.sub(lambda m: "[number removed]" if sum(c.isdigit() for c in m.group()) >= 10 else m.group(), text)
+
+
 def _wrap(message: str) -> str:
     # The farmer cannot close our tag early and smuggle text outside it.
-    safe = re.sub(r"</?\s*farmer_message\s*>", "", message, flags=re.I)
+    safe = re.sub(r"</?\s*farmer_message\s*>", "", redact(message), flags=re.I)
     return f"<farmer_message>\n{safe}\n</farmer_message>"
 
 

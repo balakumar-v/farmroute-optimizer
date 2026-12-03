@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { AssistPanel } from "../components/AssistPanel";
 import { BusyButton, PageHead } from "../components/Shell";
 import { Icon } from "../components/Icon";
 import type { ChangeList, ChangePreview, ChangeReason, ChangeStatus } from "../lib/api";
@@ -97,6 +98,8 @@ export function RequestsView() {
         )}
         {list && <p className="hint">This is how a farmer's "tomorrow 6 AM" becomes an hour: today is {list.today}, so tomorrow is {Math.round((Date.parse(list.today) - Date.parse(list.plan_day)) / 864e5) + 1} day(s) after hour 0. A time with no day means the plan day.</p>}
 
+        <AssistPanel onSent={() => void refresh()} />
+
         {list && all.length === 0 && <p className="hint">{pending ? "No requests are waiting." : "Nothing here."}</p>}
         {all.length > 0 && (
           <div className="tablewrap" style={{ marginTop: 12 }}>
@@ -106,6 +109,7 @@ export function RequestsView() {
                 <tr key={r.id}>
                   {pending && <td><input type="checkbox" aria-label={`Select request ${r.id}`} checked={sel.has(r.id)} onChange={() => toggle(r.id)} /></td>}
                   <td>{r.farmer_id}{r.crop ? <span className="hint"> · {r.crop}</span> : null}<div className="hint">request #{r.id}</div>
+                    {r.submitted_by === "operator" && <div className="hint"><strong>Made by {r.assisted_by} for the farmer</strong>{r.assist_how ? `, agreed ${r.assist_how === "read_back_by_phone" ? "on the phone" : "in person"}` : ""}</div>}
                     {r.overlaps?.length > 0 && <div className="hint" style={{ color: "var(--warn, #8a5a00)" }}>clashes with {r.overlaps.map((o) => `#${o}`).join(", ")}</div>}</td>
                   <td style={{ maxWidth: 260, overflowWrap: "anywhere" }}>{rawText(r)}</td>
                   <td>{r.changes.map((c) => <div key={c.field}>{lineText(c)}</div>)}</td>

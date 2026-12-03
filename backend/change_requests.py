@@ -41,6 +41,7 @@ _TOL = {"qty_kg": 0.05, "ready_hr": 0.005, "deadline_hr": 0.005}
 REASONS = ("too_late", "not_possible", "capacity", "other")
 STATUSES = ("draft", "pending", "approved", "rejected", "superseded", "expired", "withdrawn")
 DRAFT_TTL_S = 3600
+ASSIST_HOW = ("read_back_in_person", "read_back_by_phone")   # how a farmer agreed when an operator made the request
 CTX_TTL_S = 600                             # a chat is remembered for ten minutes
 CTX_MAX_TURNS = 6
 DAY_WORDS = ("today", "tomorrow", "day_after_tomorrow",
@@ -170,6 +171,34 @@ class ChatIn(BaseModel):
             if not self.message:
                 raise ValueError("message is empty")
         return self
+
+
+class AssistIn(BaseModel):
+    """Operator console: a request made on a farmer's behalf. Free text (read by the AI, which needs the farmer's yes)
+    or the same structured form the farmer app uses. `operator` is who is typing, kept on the request."""
+    farmer_id: int
+    operator: str = Field(min_length=1, max_length=60)
+    message: Optional[str] = Field(default=None, min_length=1, max_length=300)
+    structured: Optional[ChangeParse] = None
+    farmer_allows_ai: bool = False      # the farmer, beside the operator, agreed to the AI reading what is typed
+
+    @model_validator(mode="after")
+    def _exactly_one(self):
+        self.operator = self.operator.strip()
+        if not self.operator:
+            raise ValueError("operator is empty")
+        if (self.message is None) == (self.structured is None):
+            raise ValueError("send either message or structured")
+        if self.message is not None:
+            self.message = self.message.strip()
+            if not self.message:
+                raise ValueError("message is empty")
+        return self
+
+
+class AssistConfirmIn(BaseModel):
+    """The farmer heard the read-back and agreed: in person, or on the phone."""
+    how: str
 
 
 class IdsIn(BaseModel):
@@ -369,6 +398,23 @@ def summary(current: dict, proposed: dict) -> str:
                      for c in change_lines(current, proposed))
 
 
+def read_back(current: dict, proposed: dict) -> str:
+    """What the operator says to the farmer before sending, built from the resolved numbers (never from the model's
+    words). Plain English: the operator says it in the farmer's language."""
+    day = lambda d: f" (+{d} day{'s' if d > 1 else ''})" if d else ""
+    parts = []
+    for c in change_lines(current, proposed):
+        if c["field"] == "active":
+            parts.append("take you out of the plan, so nothing is collected from you" if c["to"] == "out"
+                         else "put you back in the plan")
+        elif c["field"] == "trader_quote_per_kg":
+            parts.append(f"record that your own trader offers Rs {c['to']} per kg, and ask to join the pooling")
+        else:
+            parts.append(f"change your {c['label'].lower()} from {c['from']}{day(c['from_day'])} to {c['to']}{day(c['to_day'])}")
+    return ("Please check: your FPO will be asked to " + "; and ".join(parts)
+            + ". Nothing changes until the FPO approves it. Is that right?")
+
+
 # ---------------------------------------------------------------- per-farmer chat rate limit (per process)
 _hits = defaultdict(deque)
 
@@ -468,14 +514,17 @@ def expire_stale(conn, now: Optional[float] = None) -> None:
                  "WHERE status = 'pending' AND created_at < %s", (now, now - pending_ttl_s()))
 
 
-def create_draft(conn, farmer_id: int, raw_text: str, parse: ChangeParse, current: dict, proposed: dict) -> int:
+def create_draft(conn, farmer_id: int, raw_text: str, parse: ChangeParse, current: dict, proposed: dict,
+                 assisted_by: Optional[str] = None) -> int:
     """Stores what was understood. A farmer has at most one live draft (the one on their confirm card): an older
-    draft is discarded. Other requests they already confirmed are untouched."""
+    draft is discarded. Other requests they already confirmed are untouched. `assisted_by` (an operator's name)
+    marks a draft made on the farmer's behalf: only that operator's read-back confirmation can send it."""
     conn.execute("DELETE FROM change_requests WHERE farmer_id = %s AND status = 'draft'", (farmer_id,))
     return conn.execute(
-        "INSERT INTO change_requests (farmer_id, raw_text, parsed, current, proposed, status, created_at) "
-        "VALUES (%s, %s, %s, %s, %s, 'draft', %s) RETURNING id",
-        (farmer_id, raw_text, parse.model_dump_json(), json.dumps(current), json.dumps(proposed), time.time()),
+        "INSERT INTO change_requests (farmer_id, raw_text, parsed, current, proposed, status, created_at, submitted_by, assisted_by) "
+        "VALUES (%s, %s, %s, %s, %s, 'draft', %s, %s, %s) RETURNING id",
+        (farmer_id, raw_text, parse.model_dump_json(), json.dumps(current), json.dumps(proposed), time.time(),
+         "operator" if assisted_by else "farmer", assisted_by),
     ).fetchone()["id"]
 
 
@@ -496,13 +545,28 @@ def _stale(snapshot: dict, now: dict, touched) -> bool:
     return any(abs(float(snapshot[k]) - float(now[k])) >= _TOL[k] for k in touched if k in FIELDS)
 
 
-def confirm(conn, farmer_id: int, request_id: int) -> dict:
+def request_owner(conn, request_id: int) -> int:
+    """Whose request this is (for the operator's assisted flow, which starts from a request id, not a farmer token)."""
+    row = conn.execute("SELECT farmer_id FROM change_requests WHERE id = %s", (request_id,)).fetchone()
+    if row is None:
+        raise RequestNotFound(request_id)
+    return row["farmer_id"]
+
+
+def confirm(conn, farmer_id: int, request_id: int, assisted_how: Optional[str] = None) -> dict:
     """draft -> pending. A farmer may have several pending requests (up to max_pending), but not the same one twice,
-    and not one made against numbers that have since changed. The chat memory ends here: the conversation is done."""
+    and not one made against numbers that have since changed. The chat memory ends here: the conversation is done.
+    A draft an operator made can only be confirmed with `assisted_how` (how the farmer agreed to the read-back), and
+    a farmer's own draft never with it: the two paths cannot stand in for each other."""
     expire_stale(conn)
     row = _own_row(conn, farmer_id, request_id)
     if row["status"] != "draft":
         raise RequestConflict(f"This request is already {row['status']}.", "not_draft")
+    if (row["submitted_by"] == "operator") != (assisted_how is not None):
+        raise RequestConflict("This request was made for you by your FPO. They confirm it with you." if assisted_how is None
+                              else "This is the farmer's own draft; the farmer confirms it in the app.", "assisted_mismatch")
+    if assisted_how is not None and assisted_how not in ASSIST_HOW:
+        raise RequestConflict(f"how must be one of {list(ASSIST_HOW)}", "assist_how")
     proposed = json.loads(row["proposed"])
     now_cur = fetch_current(conn, farmer_id)
     if now_cur is None or _stale(json.loads(row["current"]), now_cur, set(proposed)):
@@ -513,9 +577,25 @@ def confirm(conn, farmer_id: int, request_id: int) -> dict:
         raise RequestConflict(f"You already have {len(waiting)} requests waiting. Cancel one first.", "max_pending")
     if any(json.loads(w["proposed"]) == proposed for w in waiting):
         raise RequestConflict("You already asked for exactly this.", "duplicate")
-    conn.execute("UPDATE change_requests SET status = 'pending' WHERE id = %s", (request_id,))
+    if assisted_how is None:
+        conn.execute("UPDATE change_requests SET status = 'pending' WHERE id = %s", (request_id,))
+        stamped = {}
+    else:
+        now = time.time()
+        conn.execute("UPDATE change_requests SET status = 'pending', assist_how = %s, assisted_at = %s WHERE id = %s",
+                     (assisted_how, now, request_id))
+        stamped = {"assist_how": assisted_how, "assisted_at": now}
     clear_context(conn, farmer_id)
-    return farmer_view({**row, "status": "pending"})
+    return farmer_view({**row, "status": "pending", **stamped})
+
+
+def discard_assisted_draft(conn, request_id: int) -> None:
+    """The farmer did not agree to the read-back (or the operator made a mistake): drop the operator's draft. It leaves
+    no trace, like any unsent draft."""
+    row = conn.execute("DELETE FROM change_requests WHERE id = %s AND status = 'draft' AND submitted_by = 'operator' RETURNING id",
+                       (request_id,)).fetchone()
+    if row is None:
+        raise RequestNotFound(request_id)
 
 
 def withdraw(conn, farmer_id: int, request_id: int) -> dict:
@@ -532,8 +612,9 @@ def withdraw(conn, farmer_id: int, request_id: int) -> dict:
 
 def list_for_farmer(conn, farmer_id: int, limit: int = 20) -> list:
     expire_stale(conn)
-    rows = conn.execute("SELECT * FROM change_requests WHERE farmer_id = %s ORDER BY id DESC LIMIT %s",
-                        (farmer_id, limit)).fetchall()
+    # a draft an operator is still reading back is not the farmer's to confirm, so it is not listed
+    rows = conn.execute("SELECT * FROM change_requests WHERE farmer_id = %s AND NOT (status = 'draft' AND submitted_by = 'operator') "
+                        "ORDER BY id DESC LIMIT %s", (farmer_id, limit)).fetchall()
     return [farmer_view(r) for r in rows]
 
 
@@ -683,7 +764,8 @@ def clear_context(conn, farmer_id: int) -> None:
 def farmer_view(r) -> dict:
     cur, prop = json.loads(r["current"]), json.loads(r["proposed"])
     return {"id": r["id"], "status": r["status"], "changes": change_lines(cur, prop), "reason_code": r["reason_code"],
-            "created_at": r["created_at"], "decided_at": r["decided_at"]}
+            "created_at": r["created_at"], "decided_at": r["decided_at"],
+            "submitted_by": r.get("submitted_by", "farmer"), "assisted_by": r.get("assisted_by")}
 
 
 def admin_view(r) -> dict:
@@ -692,4 +774,6 @@ def admin_view(r) -> dict:
     return {"id": r["id"], "farmer_id": r["farmer_id"], "crop": r.get("crop"), "status": r["status"],
             "raw_text": r["raw_text"], "parsed": json.loads(r["parsed"]), "current": cur, "proposed": prop,
             "changes": change_lines(cur, prop), "reason_code": r["reason_code"], "applied_plan_id": r["applied_plan_id"],
-            "created_at": r["created_at"], "decided_at": r["decided_at"], "overlaps": []}
+            "created_at": r["created_at"], "decided_at": r["decided_at"], "overlaps": [],
+            "submitted_by": r.get("submitted_by", "farmer"), "assisted_by": r.get("assisted_by"),
+            "assist_how": r.get("assist_how"), "assisted_at": r.get("assisted_at")}
