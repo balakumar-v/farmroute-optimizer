@@ -137,6 +137,13 @@ class LoginIn(BaseModel):
     pin: str = Field(pattern=r"^\d{6}$")
 
 
+class ConsentIn(BaseModel):
+    """Farmer app: the choice made on the privacy screen. `version` is the notice the farmer was shown."""
+    version: str = Field(min_length=1, max_length=40)
+    ai: bool
+    voice: bool = False
+
+
 class PhoneStartIn(BaseModel):
     """Farmer app: the number to text a code to, and the language to write messages in."""
     phone: str = Field(min_length=5, max_length=24)

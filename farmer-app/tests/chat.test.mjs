@@ -13,6 +13,7 @@ const appJs = readFileSync(join(root, "app.js"), "utf8");
 
 const CARD = { farmer_id: 7, status: "farmgate", crop: "tomato", qty_kg: 400, doorstep_per_kg: 14, break_even_per_kg: 16,
   changed: [], fpo_phone: "", phone: { registered: true, masked: "+91 *****1234" },
+  consent: { version: "2026-12-v1", decided: true, ai: true, voice: true, action: "grant", at: 1760000000, needs_renewal: false },
   payout: { total_inr: 5600, lines: [{ key: "doorstep_value", value: 5600 }] } };
 const CHANGES = [{ field: "qty_kg", label: "Quantity", from: "400 kg", to: "300 kg" }, { field: "ready_hr", label: "Ready time", from: "06:00", to: "08:30" }];
 
@@ -28,20 +29,29 @@ class FakeSR {
   fail(code) { this.onerror({ error: code }); this.onend(); }
 }
 
-async function boot({ chat = [], requests = [], confirmStatus = 200, confirmBody = null, speech = false, card = CARD } = {}) {
+async function boot({ chat = [], requests = [], confirmStatus = 200, confirmBody = null, speech = false, card = CARD, consent = undefined, consentStatus = 200 } = {}) {
+  card = structuredClone(card);                       // the fake backend edits card.consent: never share it between tests
+  if (consent !== undefined) card.consent = consent;  // consent: null = a card from before consent existed
+  if (consent === null) delete card.consent;
   const calls = [];
   const dom = new JSDOM(html, { url: "http://localhost/", pretendToBeVisual: true, runScripts: "outside-only" });
   const w = dom.window;
   w.localStorage.token = "tok"; w.localStorage.card = JSON.stringify(card); w.localStorage.cardAt = String(Date.now());
   w.matchMedia = () => ({ matches: false });
   if (speech) w.webkitSpeechRecognition = FakeSR;
-  const queue = [...chat], state = { requests: [...requests], offline: false };
+  const queue = [...chat], state = { requests: [...requests], offline: false, consentStatus };
   const json = (status, body) => Promise.resolve({ ok: status < 400, status, json: async () => body });
   w.fetch = (url, o = {}) => {
     const path = url.replace(/^.*\/farmer/, "/farmer"), method = o.method || "GET";
     calls.push({ path, method, body: o.body ? JSON.parse(o.body) : undefined, auth: new w.Headers(o.headers).get("Authorization") });
     if (state.offline) return Promise.reject(new TypeError("offline"));
     if (path === "/farmer/me") return json(200, card);
+    if (path === "/farmer/consent") {
+      if (state.consentStatus && state.consentStatus !== 200) return json(state.consentStatus, { detail: "no" });
+      if (method === "POST") { const b = JSON.parse(o.body); card.consent = { ...card.consent, version: b.version, decided: true, ai: b.ai, voice: b.ai && b.voice, action: b.ai ? "grant" : "decline", at: 1760000100 }; }
+      if (method === "DELETE") card.consent = { ...card.consent, decided: true, ai: false, voice: false, action: "withdraw", at: 1760000200 };
+      return json(200, card.consent);
+    }
     if (path === "/farmer/requests" && method === "GET") return json(200, { requests: state.requests });
     if (path === "/farmer/chat") { const r = queue.shift(); return json(r.http || 200, r.body || r); }
     if (/\/confirm$/.test(path)) return json(confirmStatus, confirmStatus === 200 ? { status: "pending" } : (confirmBody || { detail: "Your plan details changed since you asked.", code: "stale" }));
@@ -280,7 +290,7 @@ test("every language has the microphone strings", () => {
 
 // ---------------------------------------------------------------- v2: several requests, next-day times, cancel and rejoin
 const L2 = { ...CARD, status: "hauled", trip: { pickup_eta: "30:12", mandis: [{ id: 2 }] } };
-const OUT = { farmer_id: 7, status: "withdrawn", fpo_phone: "9876543210", phone: { registered: true, masked: "+91 *****1234" } };
+const OUT = { farmer_id: 7, status: "withdrawn", fpo_phone: "9876543210", phone: { registered: true, masked: "+91 *****1234" }, consent: CARD.consent };
 
 test("a pickup after midnight says which day, on the card and in the day's list", async () => {
   const a = await boot({ card: L2 });
@@ -416,4 +426,153 @@ test("the form fallback can ask to join the pooling with the trader's price per 
   assert.equal(posts(a, "/farmer/chat").length, 1, "a price that is not positive is never sent");
   a.type("#cv", "10"); await a.click("[data-act=cFormSend]");
   assert.deepEqual(posts(a, "/farmer/chat")[1].body, { structured: { pool_join: { quote_per_kg: 10 } } });
+});
+
+
+// ---------------------------------------------------------------- privacy and consent
+const ASK = { version: "2026-12-v1", decided: false, ai: false, voice: false, action: null, at: null, needs_renewal: false };
+const NO = { ...ASK, decided: true, action: "decline" };
+
+test("the app's notice version is the backend's (so a changed notice cannot ship half-updated)", () => {
+  const py = readFileSync(join(root, "..", "backend", "consent.py"), "utf8");
+  assert.equal(/CONSENT_V = "([^"]+)"/.exec(appJs)[1], /CURRENT_VERSION = "([^"]+)"/.exec(py)[1]);
+});
+
+test("every language has every privacy string", () => {
+  const src = appJs.slice(appJs.indexOf("const L = {"), appJs.indexOf("const CROP"));
+  const L = new Function(src + "; return L;")();
+  const keys = Object.keys(L.en).filter((k) => /^(cn|pv|as)[A-Z]/.test(k));
+  assert.ok(keys.length >= 21, "the privacy strings exist");
+  for (const lang of ["te", "hi", "ta"]) for (const k of keys) assert.ok(L[lang][k], `${lang}.${k}`);
+  for (const lang of ["en", "te", "hi", "ta"]) assert.match(L[lang].pvDate, /\{d\}/);
+});
+
+test("before the first AI message the app asks, and says what is and is not sent", async () => {
+  const a = await boot({ consent: ASK });
+  await a.click("#fab");
+  assert.match(a.text(), /Before you ask for a change/);
+  assert.match(a.text(), /AI service reads it/);
+  assert.match(a.text(), /do not send your name, farmer ID, phone number or PIN/);
+  assert.match(a.text(), /still ask for changes with the form/);
+  assert.ok(a.$("[data-act=cnYes]") && a.$("[data-act=cnNo]"));
+  assert.equal(a.$("#cq"), null, "no message box until the farmer has answered");
+  assert.equal(a.calls.filter((c) => c.path === "/farmer/chat").length, 0);
+});
+
+test("Yes records the version, opens the message box, and nothing was sent before it", async () => {
+  const a = await boot({ consent: ASK });
+  await a.click("#fab"); await a.click("[data-act=cnYes]");
+  const post = a.calls.find((c) => c.path === "/farmer/consent" && c.method === "POST");
+  assert.deepEqual(post.body, { version: "2026-12-v1", ai: true, voice: false });
+  assert.ok(a.$("#cq"), "the message box is there");
+});
+
+test("No opens the form only, with no text box, and a way to change the answer", async () => {
+  const a = await boot({ consent: ASK });
+  await a.click("#fab"); await a.click("[data-act=cnNo]");
+  assert.deepEqual(a.calls.find((c) => c.path === "/farmer/consent" && c.method === "POST").body, { version: "2026-12-v1", ai: false, voice: false });
+  assert.ok(a.$("#cf") && !a.$("#cq"), "the form, not the message box");
+  assert.ok(a.$("[data-act=cnOpen]"));
+  assert.doesNotMatch(a.text(), /Type a message instead/i);
+});
+
+test("a farmer who said no is not asked again: the chat opens straight on the form", async () => {
+  const a = await boot({ consent: NO });
+  await a.click("#fab");
+  assert.ok(a.$("#cf") && !a.$("#cq") && !a.$("[data-act=cnYes]"));
+});
+
+test("a card saved before consent existed asks first (nothing is assumed)", async () => {
+  const a = await boot({ consent: null });
+  await a.click("#fab");
+  assert.ok(a.$("[data-act=cnYes]"));
+});
+
+test("with the form only, a request still goes through and carries no free text", async () => {
+  const a = await boot({ consent: NO, chat: [{ status: "confirm", request_id: 3, changes: CHANGES }] });
+  await a.click("#fab");
+  a.type("#cv", "300"); await a.click("[data-act=cFormSend]");
+  const body = a.calls.find((c) => c.path === "/farmer/chat").body;
+  assert.ok(body.structured && body.message === undefined);
+});
+
+test("the voice box only shows where the phone can listen, and is off until ticked", async () => {
+  const none = await boot({ consent: ASK, speech: false });
+  await none.click("#fab");
+  assert.equal(none.$("#cnv"), null);
+  const a = await boot({ consent: ASK, speech: true });
+  await a.click("#fab");
+  assert.ok(a.$("#cnv") && !a.$("#cnv").checked);
+  assert.match(a.text(), /online speech service will hear your voice/);
+  a.$("#cnv").checked = true; await a.click("[data-act=cnYes]");
+  assert.equal(a.calls.find((c) => c.path === "/farmer/consent").body.voice, true);
+});
+
+test("the microphone asks for its own permission first, and never starts listening before it", async () => {
+  FakeSR.last = undefined;                       // a recogniser left by an earlier test must not count
+  const a = await boot({ speech: true, consent: { ...ASK, decided: true, ai: true, action: "grant" } });
+  await a.click("#fab");
+  await a.click("[data-act=cMic]");
+  assert.equal(a.rec(), undefined, "no recogniser was created");
+  assert.ok(a.$("#cnv") && a.$("#cnv").checked, "the voice box is already ticked");
+});
+
+test("a server refusal (permission withdrawn on another phone) sends the farmer back to the question", async () => {
+  const a = await boot({ chat: [{ http: 403, body: { detail: "no", code: "consent_required" } }] });
+  await a.click("#fab"); a.type("#cq", "less"); await a.click("[data-act=cSend]");
+  assert.ok(a.$("[data-act=cnYes]"));
+});
+
+test("Privacy shows the answer, and taking it back deletes through the server and closes the message box", async () => {
+  const a = await boot({ speech: true });
+  await a.click("[data-act=pvOpen]");
+  assert.match(a.text(), /AI assistant: allowed/);
+  assert.match(a.text(), /Speaking: allowed/);
+  assert.match(a.text(), /Saved on/);
+  await a.click("[data-act=pvWd]");
+  assert.equal(a.calls.filter((c) => c.path === "/farmer/consent" && c.method === "DELETE").length, 1);
+  assert.match(a.text(), /AI assistant: not allowed/);
+  assert.match(a.text(), /Speaking: not allowed/);
+  assert.match(a.w.localStorage.card, /"ai":false/, "the saved card no longer says yes");
+  await a.click("[data-act=home]"); await a.click("#fab");
+  assert.ok(a.$("#cf") && !a.$("#cq"), "after withdrawing, only the form");
+});
+
+test("the privacy screen reads in Telugu", async () => {
+  const a = await boot();
+  await a.click("[data-lang=te]"); await a.click("[data-act=pvOpen]");
+  assert.match(a.text(), /మీ గోప్యత/);
+  assert.match(a.text(), /AI సహాయకుడు: అనుమతి ఉంది/);
+});
+
+test("offline, taking permission back says so instead of pretending", async () => {
+  const a = await boot();
+  await a.click("[data-act=pvOpen]");
+  a.state.offline = true;
+  await a.click("[data-act=pvWd]");
+  assert.match(a.text(), /AI assistant: allowed/, "still allowed: nothing was changed");
+  assert.equal(a.$("#sp").hidden, false, "a message tells the farmer");
+});
+
+test("an out-of-date app is told to reload, not silently refused", async () => {
+  const a = await boot({ consent: ASK, consentStatus: 409 });
+  await a.click("#fab"); await a.click("[data-act=cnYes]");
+  assert.match(a.text(), /out of date/);
+});
+
+test("a request an operator made for the farmer says who sent it; the farmer's own does not", async () => {
+  const mine = { id: 1, status: "pending", changes: [{ field: "qty_kg", label: "Quantity", from: "400 kg", to: "300 kg", from_day: 0, to_day: 0 }], reason_code: null, submitted_by: "farmer", assisted_by: null };
+  const theirs = { ...mine, id: 2, submitted_by: "operator", assisted_by: "Meena" };
+  const a = await boot({ requests: [mine, theirs] });
+  await a.click("#fab");
+  assert.equal((a.text().match(/Sent for you by/g) || []).length, 1);
+  assert.match(a.text(), /Sent for you by Meena at your FPO/);
+});
+
+test("the operator's name cannot inject markup into the farmer's screen", async () => {
+  const r = { id: 3, status: "pending", changes: [], reason_code: null, submitted_by: "operator", assisted_by: "<img src=x onerror=alert(1)>" };
+  const a = await boot({ requests: [r] });
+  await a.click("#fab");
+  assert.equal(a.$("img[src=x]"), null);
+  assert.match(a.text(), /<img src=x/);
 });

@@ -402,9 +402,16 @@ def _anon():
     return TestClient(main.app)
 
 
-def _as(api, farmer_id):
+def _as(api, farmer_id, consent=True):
+    """Log a farmer in. By default they have also said yes to the AI assistant (consent.py), because most of these
+    tests are about what the assistant does; test_consent.py covers the farmer who has not."""
+    import consent as consent_mod
     tok = _anon().post("/farmer/login", json={"farmer_id": farmer_id, "pin": api.pins[farmer_id]}).json()["token"]
-    return {"Authorization": f"Bearer {tok}"}
+    h = {"Authorization": f"Bearer {tok}"}
+    if consent:
+        assert _anon().post("/farmer/consent", json={"version": consent_mod.CURRENT_VERSION, "ai": True, "voice": True},
+                            headers=h).status_code == 200
+    return h
 
 
 def _form(*changes):
