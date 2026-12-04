@@ -153,3 +153,38 @@ def _parse(message: str, current: dict, history=None, today=None) -> ChangeParse
                    "non-reasoning model" if finish == "length" else f"the model returned no usable text (finish_reason={finish})")
         budget *= 2     # the retry gets more room
     raise LLMUnavailable(problem or "no answer")
+
+
+# ---------------------------------------------------------------- an operator-requested summary of a cold-chain incident
+INCIDENT_SYSTEM = """You write a short note for the operator of a farmers' produce-collection group about a temperature problem on one vehicle.
+You are given the facts as JSON. Write 2 or 3 plain sentences: what is wrong, how serious, what to do first.
+Use ONLY the facts in the JSON. Do not add any number that is not in it. Do not guess a cause. No markdown, no lists, no greeting."""
+_NUM = re.compile(r"\d+(?:\.\d+)?")
+
+
+def numbers_in(text: str) -> set:
+    return {float(x) for x in _NUM.findall(text)}
+
+
+def summarize_incident(facts: dict) -> str:
+    """One short paragraph from the facts (see coldchain.summary_facts: no farmer ids or names). Every number in the
+    answer must come from the facts, otherwise it is refused as unusable: a safety note must not contain invented
+    figures. Raises LLMUnavailable on anything else that goes wrong."""
+    if not is_configured():
+        raise LLMUnavailable("OPENROUTER_API_KEY / OPENROUTER_MODEL are not set")
+    facts_json = json.dumps(facts, sort_keys=True)
+    payload = {"model": os.environ["OPENROUTER_MODEL"], "temperature": 0, "max_tokens": 400,
+               "messages": [{"role": "system", "content": INCIDENT_SYSTEM}, {"role": "user", "content": facts_json}]}
+    try:
+        text = _post(payload)["choices"][0]["message"].get("content")
+    except (httpx.HTTPError, KeyError, IndexError, TypeError, ValueError, AttributeError) as e:
+        raise LLMUnavailable(f"request failed: {type(e).__name__}") from e
+    if not isinstance(text, str) or not text.strip():
+        raise LLMUnavailable("the model returned no text")
+    text = text.strip()
+    if len(text) > 800:
+        raise LLMUnavailable("the model's answer was too long")
+    allowed = numbers_in(facts_json) | {1.0, 2.0, 3.0}      # "2 or 3 sentences" style counts are harmless
+    if not numbers_in(text) <= allowed:
+        raise LLMUnavailable("the model used a number that is not in the facts")
+    return text

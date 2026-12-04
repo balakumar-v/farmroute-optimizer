@@ -441,8 +441,8 @@ test("the app's notice version is the backend's (so a changed notice cannot ship
 test("every language has every privacy string", () => {
   const src = appJs.slice(appJs.indexOf("const L = {"), appJs.indexOf("const CROP"));
   const L = new Function(src + "; return L;")();
-  const keys = Object.keys(L.en).filter((k) => /^(cn|pv|as)[A-Z]/.test(k));
-  assert.ok(keys.length >= 21, "the privacy strings exist");
+  const keys = Object.keys(L.en).filter((k) => /^(cn|pv|as|al)[A-Z]/.test(k));
+  assert.ok(keys.length >= 23, "the privacy strings exist");
   for (const lang of ["te", "hi", "ta"]) for (const k of keys) assert.ok(L[lang][k], `${lang}.${k}`);
   for (const lang of ["en", "te", "hi", "ta"]) assert.match(L[lang].pvDate, /\{d\}/);
 });
@@ -575,4 +575,27 @@ test("the operator's name cannot inject markup into the farmer's screen", async 
   await a.click("#fab");
   assert.equal(a.$("img[src=x]"), null);
   assert.match(a.text(), /<img src=x/);
+});
+
+test("a farmer whose vehicle has a temperature incident sees a calm status, and otherwise nothing", async () => {
+  const none = await boot();
+  assert.doesNotMatch(none.text(), /checking the temperature/);
+  const a = await boot({ card: { ...CARD, alert: { state: "checking" } } });
+  assert.match(a.text(), /Your FPO is checking the temperature on the vehicle/);
+  assert.match(a.text(), /do not need to do anything/);
+  const b = await boot({ card: { ...CARD, alert: { state: "handled" } } });
+  assert.match(b.text(), /taking action/);
+  assert.doesNotMatch(b.text(), /checking the temperature/);
+});
+
+test("the temperature status reads in Hindi too", async () => {
+  const a = await boot({ card: { ...CARD, alert: { state: "checking" } } });
+  await a.click("[data-lang=hi]");
+  assert.match(a.text(), /तापमान की जाँच आपका FPO कर रहा है/);
+});
+
+test("a quantity with long decimals is shown to one decimal place", async () => {
+  const a = await boot({ card: { ...CARD, status: "hauled", qty_kg: 581.917147567334, trip: { ...(CARD.trip || {}), mandis: [{ id: 1 }], pickup_hr: 6 } } });
+  assert.doesNotMatch(a.text(), /581\.917/);
+  assert.match(a.text(), /581\.9 kg/);
 });

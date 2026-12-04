@@ -144,6 +144,25 @@ class ConsentIn(BaseModel):
     voice: bool = False
 
 
+class LimitIn(BaseModel):
+    """A crop's safe-temperature limit for the cold-chain watch (coldchain.py), in degrees C."""
+    crop: str = Field(min_length=1, max_length=40)
+    max_c: float = Field(allow_inf_nan=False)
+
+
+class IncidentDecisionIn(BaseModel):
+    """An operator's decision on a cold-chain incident. reject needs reason_code, escalate needs note."""
+    decision: str
+    operator: str = Field(min_length=1, max_length=60)
+    note: str = Field(default="", max_length=500)
+    reason_code: Optional[str] = None
+    accepted: Optional[List[str]] = None      # approve only: which recommendations were accepted (default: all)
+
+
+class IncidentSummaryIn(BaseModel):
+    operator: str = Field(min_length=1, max_length=60)
+
+
 class PhoneStartIn(BaseModel):
     """Farmer app: the number to text a code to, and the language to write messages in."""
     phone: str = Field(min_length=5, max_length=24)

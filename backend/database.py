@@ -233,6 +233,39 @@ ALTER TABLE change_requests ADD COLUMN IF NOT EXISTS assist_how TEXT;           
 ALTER TABLE change_requests ADD COLUMN IF NOT EXISTS assisted_at DOUBLE PRECISION;   -- when the farmer agreed to the read-back
 -- A consent row may be recorded by an operator while the farmer is present (still the farmer's yes, said aloud).
 ALTER TABLE farmer_consent_log ADD COLUMN IF NOT EXISTS via TEXT NOT NULL DEFAULT 'farmer';          -- farmer | operator
+-- Cold chain (coldchain.py): per-vehicle temperature watch on the published plan, and what the operator decided.
+CREATE INDEX IF NOT EXISTS sensor_readings_pool_time ON sensor_readings (pool_id, received_at);
+CREATE TABLE IF NOT EXISTS cold_chain_limits (            -- the FPO's own safe-temperature limit per crop (defaults live in code)
+    crop TEXT PRIMARY KEY,
+    max_c DOUBLE PRECISION NOT NULL,
+    updated_at DOUBLE PRECISION NOT NULL
+);
+CREATE TABLE IF NOT EXISTS cold_chain_incidents (
+    id BIGSERIAL PRIMARY KEY,
+    plan_id INTEGER NOT NULL,
+    vehicle_id INTEGER NOT NULL,
+    kind TEXT NOT NULL,               -- excursion | stale_sensor | sensor_fault
+    severity TEXT NOT NULL,           -- warning | critical
+    status TEXT NOT NULL,             -- open | escalated | approved | rejected | resolved
+    opened_at DOUBLE PRECISION NOT NULL,
+    last_seen_at DOUBLE PRECISION NOT NULL,
+    farmer_ids TEXT NOT NULL,         -- JSON array: farmers whose produce is on the vehicle
+    details TEXT NOT NULL,            -- JSON: readings, exposure, load, recommendations, explanation
+    decided_by TEXT,
+    decided_at DOUBLE PRECISION,
+    decision_note TEXT,
+    reason_code TEXT
+);
+CREATE INDEX IF NOT EXISTS cold_chain_incidents_lookup ON cold_chain_incidents (plan_id, vehicle_id, kind, id DESC);
+CREATE TABLE IF NOT EXISTS cold_chain_incident_events (   -- the incident's history: append-only
+    id BIGSERIAL PRIMARY KEY,
+    incident_id BIGINT NOT NULL,
+    at DOUBLE PRECISION NOT NULL,
+    actor TEXT NOT NULL,              -- system | an operator's name
+    action TEXT NOT NULL,             -- detected | worsened | auto_resolved | approve | reject | escalate | ai_summary
+    note TEXT
+);
+CREATE INDEX IF NOT EXISTS cold_chain_events_incident ON cold_chain_incident_events (incident_id, id);
 """
 
 

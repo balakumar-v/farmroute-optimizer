@@ -30,7 +30,9 @@ import copy
 import dataclasses
 import datetime
 import json
+import logging
 import os
+import re
 import time
 from typing import Optional, List
 
@@ -48,7 +50,7 @@ from logistics_lib_v2 import (
     fresh_capacity,
 )
 from schemas import (
-    ConsentIn, LoginIn, PhoneStartIn, PhoneVerifyIn, PushSubscribeIn, PushUnsubscribeIn, QuoteCheckIn,
+    ConsentIn, IncidentDecisionIn, IncidentSummaryIn, LimitIn, LoginIn, PhoneStartIn, PhoneVerifyIn, PushSubscribeIn, PushUnsubscribeIn, QuoteCheckIn,
     WhatsAppOtpIn, PlanActivationIn, SubscriptionRenewalIn, PaymentConfirmationIn,
     FarmerIn, FarmerOut,
     VehicleIn, VehicleOut,
@@ -59,6 +61,7 @@ import advisor
 import auth
 import change_requests
 import chat_llm
+import coldchain
 import consent
 import explain
 import farmer_upload
@@ -895,6 +898,8 @@ def farmer_me(response: Response, farmer_id: int = Depends(auth.current_farmer))
         card = {"farmer_id": farmer_id, "status": "withdrawn", "fpo_phone": os.environ.get("FPO_PHONE") or None}
     card["phone"] = phones.status(farmer_id)       # lets the app ask for a number only when there is none
     card["consent"] = consent.state(farmer_id)     # lets the app ask before the first AI message, and keep asking only when the notice changes
+    with get_conn() as conn:                       # a calm note when the vehicle carrying their produce has a temperature problem being handled
+        card["alert"] = coldchain.farmer_alert(conn, farmer_id, change_requests.published_plan_id(conn))
     return card
 
 
@@ -1419,8 +1424,108 @@ def post_sensor_reading(reading: SensorReadingIn):
         if reading.pool_id == "room":   # the plan-feeding node posts every few seconds: keep only the last day
             conn.execute("DELETE FROM sensor_readings WHERE pool_id = 'room' AND received_at < %s", (time.time() - 86400,))
             conn.commit()
+        vehicle = re.fullmatch(r"(\d+):(\d+)", reading.pool_id)
+        if vehicle:                     # a vehicle's own sensor: check that vehicle now. Ingest must never fail because of the check.
+            conn.execute("DELETE FROM sensor_readings WHERE pool_id = %s AND received_at < %s", (reading.pool_id, time.time() - 3 * 86400))
+            conn.commit()
+            try:
+                if int(vehicle.group(1)) == change_requests.published_plan_id(conn):
+                    coldchain.scan(conn, int(vehicle.group(1)), get_plan, only_vehicle=int(vehicle.group(2)))
+                conn.commit()
+            except Exception:           # noqa: BLE001
+                conn.rollback()
+                logging.getLogger("farmroute").exception("cold-chain check failed for %s", reading.pool_id)
 
     return SensorReadingOut(id=rid, **reading.model_dump())
+
+
+# =========================================================================
+# cold chain (coldchain.py): per-vehicle temperature watch on the published plan, and the operator's decisions
+# =========================================================================
+
+def _watched_plan_id(conn) -> int:
+    pid = change_requests.published_plan_id(conn)
+    if pid is None:
+        raise HTTPException(409, "No plan has been published yet, so there are no vehicles to watch.")
+    return pid
+
+
+@app.get("/coldchain/limits")
+def coldchain_limits():
+    """Each crop's safe-temperature limit (C): yours if you set one, else the starting default. Rule-based watch, not a model."""
+    with get_conn() as conn:
+        return {"limits": coldchain.load_limits(conn), "stale_after_s": coldchain.STALE_S, "lookback_s": coldchain.LOOKBACK_S,
+                "critical_over_c": coldchain.CRITICAL_OVER_C, "critical_degree_hours": coldchain.CRITICAL_DEGREE_HOURS}
+
+
+@app.put("/coldchain/limits")
+def coldchain_set_limit(body: LimitIn):
+    with get_conn() as conn:
+        coldchain.set_limit(conn, body.crop, body.max_c)
+        conn.commit()
+        return {"limits": coldchain.load_limits(conn)}
+
+
+@app.delete("/coldchain/limits/{crop}")
+def coldchain_reset_limit(crop: str):
+    with get_conn() as conn:
+        coldchain.reset_limit(conn, crop)
+        conn.commit()
+        return {"limits": coldchain.load_limits(conn)}
+
+
+@app.post("/coldchain/scan")
+def coldchain_scan():
+    """Read every watched vehicle's sensor now and open, refresh or close incidents. Schedule this (about once a
+    minute) if nobody has the dashboard open: a sensor that has gone silent is only noticed when a scan runs."""
+    with get_conn() as conn:
+        out = coldchain.scan(conn, _watched_plan_id(conn), get_plan)
+        conn.commit()
+        return out
+
+
+@app.get("/coldchain/overview")
+def coldchain_overview():
+    """Every watched vehicle's status right now (this runs a scan first, so the page is never stale)."""
+    return coldchain_scan()
+
+
+@app.get("/coldchain/incidents")
+def coldchain_incidents(status: str = "active"):
+    with get_conn() as conn:
+        return {"incidents": coldchain.list_incidents(conn, status), "reject_reasons": list(coldchain.REJECT_REASONS)}
+
+
+@app.get("/coldchain/incidents/{incident_id}")
+def coldchain_incident(incident_id: int):
+    with get_conn() as conn:
+        return coldchain.get_incident(conn, incident_id)
+
+
+@app.post("/coldchain/incidents/{incident_id}/decide")
+def coldchain_decide(incident_id: int, body: IncidentDecisionIn):
+    """approve (accept the recommendations, or only the ones in `accepted`), reject (reason_code required) or escalate
+    (note required). Records who and when. Nothing about any plan or vehicle changes by itself."""
+    with get_conn() as conn:
+        out = coldchain.decide(conn, incident_id, body.decision, body.operator, body.note, body.reason_code, body.accepted)
+        conn.commit()
+        return out
+
+
+@app.post("/coldchain/incidents/{incident_id}/summary")
+def coldchain_summary(incident_id: int, body: IncidentSummaryIn):
+    """An AI-written two-or-three sentence summary, on request. It sees only numbers and recommendations (no farmer
+    ids or names), may use no number that is not in them, and never replaces the facts shown beside it."""
+    with get_conn() as conn:
+        inc = coldchain.get_incident(conn, incident_id)
+    try:
+        text = chat_llm.summarize_incident(coldchain.summary_facts(inc))
+    except chat_llm.LLMUnavailable as e:
+        raise HTTPException(503, "The AI summary is not available right now. The analysis shown is complete without it.") from e
+    with get_conn() as conn:
+        out = coldchain.attach_ai_summary(conn, incident_id, text, body.operator)
+        conn.commit()
+        return out
 
 
 @app.get("/sensors/readings", response_model=List[SensorReadingOut])
@@ -1457,7 +1562,8 @@ def reset_data():
     afterwards gets clean IDs starting from 1."""
     tables = ("sensor_readings", "plan_runs", "farmers", "vehicles", "markets",
               "farmer_credentials", "published_plan", "farmer_phones", "phone_otps", "notification_log", "push_subscriptions",
-              "change_requests", "change_window", "chat_context", "farmer_consent_log")
+              "change_requests", "change_window", "chat_context", "farmer_consent_log",
+              "cold_chain_incidents", "cold_chain_incident_events")
     with get_conn() as conn:
         cleared = {}
         for table in tables:
