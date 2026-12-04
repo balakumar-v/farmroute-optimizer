@@ -920,3 +920,63 @@ def test_a_doorstep_farmer_whose_trader_pays_less_joins_the_pool_and_only_their_
     # asking again with the same price says so, and does not queue a second request
     again = anon.post("/farmer/chat", json={"structured": {"pool_join": {"quote_per_kg": quote}}}, headers=h).json()
     assert again["status"] == "invalid" and again["code"] == "already_hauled"
+
+
+@pytestmark_db
+def test_offline_request_sync_is_idempotent_and_operator_conflicts_are_visible(api):
+    import time
+    anon = _anon()
+    farmer_id = 2
+    headers = _as(api, farmer_id, consent=False)
+    body = {
+        "client_request_id": "offline-test-idempotency-001",
+        "submitted_at": time.time(),
+        "structured": {"changes": [{"field": "qty_kg", "mode": "shift", "value": -10}]},
+    }
+    first = anon.post("/farmer/offline-requests", json=body, headers=headers)
+    assert first.status_code == 200, first.text
+    second = anon.post("/farmer/offline-requests", json=body, headers=headers)
+    assert second.status_code == 200, second.text
+    assert second.json()["duplicate"] is True
+    assert second.json()["request_id"] == first.json()["request_id"]
+    pending = [r for r in api.get("/change-requests?status=pending").json()["requests"]
+               if r["farmer_id"] == farmer_id]
+    assert len(pending) == 1
+
+    bad = {
+        "client_request_id": "offline-test-conflict-002",
+        "submitted_at": time.time(),
+        "structured": {"changes": [{"field": "qty_kg", "mode": "set", "value": 0}]},
+    }
+    conflict = anon.post("/farmer/offline-requests", json=bad, headers=headers)
+    assert conflict.status_code == 409
+    queued = api.get("/offline-request-conflicts").json()["conflicts"]
+    assert any(x["client_request_id"] == bad["client_request_id"] and x["farmer_id"] == farmer_id for x in queued)
+
+
+def test_offline_request_relative_day_uses_submission_date_not_sync_date():
+    import datetime as dt
+    submitted = dt.datetime(2026, 12, 1, 17, 30, tzinfo=dt.timezone.utc)
+    clock = cr.Clock(today=cr.local_today(submitted), plan_day=dt.date(2026, 12, 1))
+    parse = cr.ChangeParse(changes=[cr.Change(field="ready_hr", mode="at", day="tomorrow", clock="06:00")])
+    proposed = cr.resolve(parse, {"qty_kg": 200, "ready_hr": 2, "deadline_hr": 48, "active": True}, clock)
+    assert proposed["ready_hr"] == 30.0
+
+
+@pytestmark_db
+def test_copilot_answers_unassigned_farmer_question_and_scenario_is_read_only(api):
+    latest_before = _published(api)
+    answer = api.post("/copilot/chat", json={"message": "Why are 15 farmers not assigned vehicles?"})
+    assert answer.status_code == 200, answer.text
+    data = answer.json()
+    assert data["read_only"] is True
+    assert data["tool"]["tool"] == "get_plan_summary"
+    assert "unassigned" in data["answer"].lower()
+    assert isinstance(data["tool"]["unassigned_farmers"], list)
+
+    scenario = api.post("/copilot/chat", json={"message": "What happens if I add another refrigerated vehicle?"})
+    assert scenario.status_code == 200, scenario.text
+    scenario_data = scenario.json()
+    assert scenario_data["tool"]["tool"] == "simulate_reefer_vehicle"
+    assert scenario_data["tool"]["simulation_saved"] is False
+    assert _published(api) == latest_before

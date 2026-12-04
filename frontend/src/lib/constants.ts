@@ -37,6 +37,7 @@ export const VIEWS = [
   { id: "dash", label: "Plan", icon: "route" },
   { id: "access", label: "Farmer access", icon: "key" },
   { id: "requests", label: "Requests", icon: "chat" },
+  { id: "copilot", label: "AI Copilot", icon: "chat" },
   { id: "cold", label: "Cold chain", icon: "alert" },
   { id: "compare", label: "Compare", icon: "bars" },
   { id: "map", label: "Map", icon: "map" },

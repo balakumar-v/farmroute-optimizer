@@ -1,5 +1,13 @@
 # Changelog
 
+## Offline farmer request queue and FPO logistics copilot (Dec 2026)
+- **Offline request access:** the farmer chat entry point remains visible without connectivity for authenticated farmers with a saved card. Structured requests show a local read-back before the farmer saves them; IndexedDB (localStorage fallback) stores a unique client request ID and submission timestamp. The timestamp is used to resolve relative calendar phrases such as “tomorrow” against the submission date, not the later sync date.
+- **Safe synchronization:** the server reserves `(farmer_id, client_request_id)` inside the same transaction that creates and confirms the request, so concurrent retries cannot create duplicate approvals. A crash-left `syncing` row is reset to `queued` on next load; timeouts, throttling and server/network failures retry with backoff. All successfully synchronized requests still enter the normal FPO approval queue.
+- **Operator conflict queue:** stale or invalid offline requests are recorded for operator review and shown on the Requests page; the farmer sees a conflict status rather than a silent failure. Offline status and confirmation strings are included in English, Telugu, Hindi and Tamil.
+- **FPO Logistics Copilot:** a separate dashboard tab routes questions to allow-listed, server-side, read-only lookups for plan summary/unassigned reasons, cold-chain incidents from `coldchain.scan` and active incident records, individual farmer status, plan comparisons with metric differences, payout estimates, and a virtual refrigerated-vehicle scenario run through the existing optimizer without saving a plan or changing fleet data.
+- **Tests:** offline idempotency/conflict and submission-date tests, copilot unassigned-farmer and read-only scenario tests in `backend/tests/test_change_requests.py`. Full DB-backed tests require the configured PostgreSQL `DATABASE_URL`; frontend build requires installing the dependencies in `frontend/package-lock.json`.
+
+
 ## Unreleased
 - **Cold-chain watch and incident dashboard.** Each vehicle's own sensor (`pool_id` `<plan_id>:<vehicle_id>`) is checked against the safe-temperature limit of the most sensitive crop on board. A rule engine on limits you can edit, not a trained model: temperature excursion, accumulated exposure (degree-hours), a sensor that stops reporting (shown as *unknown*, never as fine), and impossible values. Incidents list the affected farmers and recommended actions; the operator approves, rejects (with a reason) or escalates on the new **Cold chain** page, every step is kept in an append-only history, and nothing is applied to a plan automatically. The farmer's app shows a calm status line while their vehicle has an incident. `coldchain.py`, `test_coldchain.py`, `ColdChainView.tsx`, `hardware/simulate_vehicle_sensor.py`. Silent sensors are noticed when a scan runs (a vehicle's reading arrives, the page refreshes, or `POST /coldchain/scan`), so schedule one if nobody watches the page.
 - Farmer app: quantities show to one decimal place (`581.9 kg`, not `581.917147567334 kg`).
@@ -264,3 +272,13 @@ optimization logic and changes no existing behavior on the other three tabs.
   an additional stress run across 5 random seeds at 60 farmers each
   confirming no two of the same vehicle's reconstructed trips ever overlap
   in time, and a scale check at 800 farmers / 20 vehicles for response time.
+
+
+## Offline farmer queue and FPO copilot hardening
+
+- The farmer's structured request entry point remains available from the cached farmer card while offline; offline submissions show a local read-back confirmation before being queued.
+- Offline sync now uses a transaction-scoped idempotency reservation, so concurrent retries cannot create duplicate change requests. Submission timestamps are carried to the server for relative-day interpretation.
+- Transient network/server failures remain queued and retry automatically with backoff. Permanent validation failures remain visible for manual retry; reconciliation conflicts are surfaced in the operator's Requests view.
+- Offline queue labels and statuses are localized for English, Telugu, Hindi and Tamil. The farmer app service-worker cache is bumped to `farmroute-v16`.
+- The logistics copilot has its own dashboard section. Its sensor lookup uses the cold-chain incident scanner, farmer allocation answers use recorded no-truck reasons, saved-plan comparisons include metric differences, and the refrigerated-vehicle scenario runs the existing optimizer against the saved plan inputs without persisting the simulated plan or vehicle.
+- Added regression coverage for the offline client flow, timestamp-relative date resolution, idempotent server sync, operator-visible conflicts, copilot allocation answers and read-only scenario simulation.

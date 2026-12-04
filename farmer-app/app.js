@@ -18,7 +18,8 @@ const L = { en: {
  sA:"Approved",sR:"Not possible",sW:"Cancelled",sE:"Expired",r1:"Too late",r2:"Not possible",r3:"No space in the trucks",r4:"Your FPO could not do it",e0:"Tell me what to change: how many kg, or which time.",e1:"You gave the same item twice. Send one value for it.",e2:"Quantity must be more than 0 and at most {m} kg.",e3:"The ready time cannot be before 00:00.",
  e4:"The deadline is too far away.",e5:"The ready time must be before the leaving time.",e6:"That is the same as your plan now. Nothing would change.",cMic:"Speak instead of typing",cMicOn:"Listening... speak now. Tap again to stop.",cMicNone:"I did not hear anything. Tap the microphone and try again.",cMicDenied:"The microphone is blocked. Allow it in your browser settings, or type instead.",cMicNet:"Voice needs internet. Please type instead.",cMicFail:"Voice did not work. Please type instead.",e12:"A truck is already planned for your produce, so you are already in the pooling.",e13:"You are already waiting for a truck, and your FPO knows. A lower offer will not change that.",e14:"Your trader's offer ({q} a kg) is not below the usual door price (about {v} a kg), so selling at your door is fine.",e15:"I cannot see your trip right now. Please try again later.",e16:"That price looks too high for one kilo. Please check it.",pJoin:"Your trader offers {q} rupees a kilo (expected about {v}). Ask to join the pooling.",pJoin0:"Your trader offers {q} rupees a kilo. Ask to join the pooling.",fJoin:"My trader pays less: join the pooling",cQuote:"Trader's offer (rupees per kg)",qJoin:"Ask to join the pooling",pOut:"You will not sell this time",pIn:"You will sell again",dNext:"next day",
  dMany:"{n} days later",sS:"Not needed any more",cMax:"You already have several requests waiting. Cancel one first.",cDup:"You already asked for exactly this.",e7:"You are already out of this plan.",e8:"You are already in this plan.",e9:"You are not in this plan right now. Ask to join again first.",e10:"That day is before the plan starts.",e11:"I cannot work out that day right now. Please say the time without a day.",fCancel:"I will not sell this time",wT:"You are not selling this time",wB:"Your FPO has taken you out of this plan. If this is a mistake, call your FPO. If you want to sell again, ask to join again.",
- wBtn:"I want to sell again",cDay:"Day",dNone:"Day of the plan",dToday:"Today",dTom:"Tomorrow",dAfter:"Day after tomorrow"
+ wBtn:"I want to sell again",cDay:"Day",dNone:"Day of the plan",dToday:"Today",dTom:"Tomorrow",dAfter:"Day after tomorrow",
+ offlineReview:"Review your request",offlineExplain:"Check the details before saving. It will be sent when the connection returns and still needs FPO approval.",offlineConfirm:"Save request on this phone",offlineCancel:"Change details",offlineQueued:"Saved on this phone. It will be sent when the internet connection returns.",offlineDuplicate:"This request is already in your offline queue.",offlineWaiting:"Waiting for internet",offlineSyncing:"Synchronizing",offlineSynced:"Sent to your FPO",offlineConflict:"Needs FPO review",offlineFailed:"Could not synchronize",offlineStatus:"Saved offline requests",offlineRetry:"Retry",
 },
 te: {
  fee:"ఆపరేటర్ రుసుము",low:"మండీ ధరలు సుమారు 10% తగ్గినా లేదా ఖర్చులు పెరిగినా, మీకు కనీసం {v} రావచ్చు.",eyeOn:"PIN చూపించు",eyeOff:"PIN దాచు",cMic:"టైప్ చేయకుండా మాట్లాడండి",cMicOn:"వింటున్నాను... ఇప్పుడు మాట్లాడండి. ఆపడానికి మళ్లీ నొక్కండి.",cMicNone:"నాకు ఏమీ వినిపించలేదు. మైక్రోఫోన్ నొక్కి మళ్లీ ప్రయత్నించండి.",cMicDenied:"మైక్రోఫోన్ బ్లాక్ అయింది. బ్రౌజర్ సెట్టింగ్స్ లో అనుమతించండి, లేదా టైప్ చేయండి.",cMicNet:"వాయిస్ కి ఇంటర్నెట్ కావాలి. దయచేసి టైప్ చేయండి.",cMicFail:"వాయిస్ పని చేయలేదు. దయచేసి టైప్ చేయండి.",pnAdd:"నా ప్లాన్ మారినప్పుడు నాకు తెలియజేయండి",pnOn:"ఈ ఫోన్‌లో నోటిఫికేషన్లు ఆన్‌లో ఉన్నాయి.",
@@ -36,7 +37,8 @@ te: {
  cStale:"మీ వివరాలు మారాయి. దయచేసి మళ్లీ అడగండి.",cFail:"ఏదో తప్పు జరిగింది. మళ్లీ ప్రయత్నించండి.",cMine:"మీ అభ్యర్థనలు",cNone:"ఇంకా అభ్యర్థనలు లేవు.",cWd:"ఈ అభ్యర్థన రద్దు చేయండి",sP:"FPO సమాధానం కోసం వేచి ఉంది",sA:"ఆమోదించారు",sR:"కుదరదు",sW:"రద్దు చేశారు",sE:"గడువు ముగిసింది",r1:"చాలా ఆలస్యం",r2:"కుదరదు",
  r3:"వాహనాల్లో చోటు లేదు",r4:"మీ FPO చేయలేకపోయారు",e0:"ఏం మార్చాలో చెప్పండి: ఎన్ని కిలోలు, లేదా ఏ సమయం.",e1:"ఒకే విషయాన్ని రెండుసార్లు చెప్పారు. దానికి ఒకే విలువ పంపండి.",e2:"పరిమాణం 0 కంటే ఎక్కువ, గరిష్ఠంగా {m} కిలోలు ఉండాలి.",e3:"సిద్ధంగా ఉండే సమయం 00:00 కంటే ముందు ఉండకూడదు.",e4:"చివరి సమయం చాలా దూరంగా ఉంది.",e5:"సిద్ధంగా ఉండే సమయం బయలుదేరే సమయానికి ముందు ఉండాలి.",e6:"ఇది మీ ప్రస్తుత ప్లాన్ లాగే ఉంది. ఏమీ మారదు.",e12:"మీ సరుకుకు ఇప్పటికే ట్రక్కు ఏర్పాటైంది, అంటే మీరు ఇప్పటికే పూలింగ్‌లో ఉన్నారు.",e13:"మీరు ఇప్పటికే ట్రక్కు కోసం వేచి ఉన్నారు, మీ FPOకి తెలుసు. తక్కువ ఆఫర్ వల్ల అది మారదు.",e14:"మీ వ్యాపారి ఆఫర్ ({q} రూపాయలు కిలో) సాధారణ ఇంటి ధర (సుమారు {v} రూపాయలు కిలో) కంటే తక్కువ కాదు, కాబట్టి ఇంటి వద్ద అమ్మడం సరే.",e15:"ఇప్పుడు మీ ట్రిప్ చూడలేకపోతున్నాను. దయచేసి కాసేపటి తర్వాత మళ్లీ ప్రయత్నించండి.",e16:"ఒక కిలోకు ఈ ధర చాలా ఎక్కువగా అనిపిస్తోంది. దయచేసి చూసుకోండి.",pJoin:"మీ వ్యాపారి కిలోకు {q} రూపాయలు ఇస్తున్నాడు (ఆశించినది సుమారు {v}). పూలింగ్‌లో చేరమని అభ్యర్థన.",pJoin0:"మీ వ్యాపారి కిలోకు {q} రూపాయలు ఇస్తున్నాడు. పూలింగ్‌లో చేరమని అభ్యర్థన.",fJoin:"నా వ్యాపారి తక్కువ ఇస్తున్నాడు: పూలింగ్‌లో చేరతా",cQuote:"వ్యాపారి ఇచ్చే ధర (కిలోకు రూపాయలు)",qJoin:"పూలింగ్‌లో చేరమని అడగండి",pOut:"ఈసారి మీరు అమ్మడం లేదు",pIn:"మీరు మళ్లీ అమ్ముతారు",dNext:"మరుసటి రోజు",
  dMany:"{n} రోజుల తర్వాత",sS:"ఇక అవసరం లేదు",cMax:"మీకు ఇప్పటికే చాలా అభ్యర్థనలు వేచి ఉన్నాయి. ఒకటి రద్దు చేయండి.",cDup:"మీరు ఇదే ఇప్పటికే అడిగారు.",e7:"మీరు ఇప్పటికే ఈ ప్లాన్ నుండి బయట ఉన్నారు.",e8:"మీరు ఇప్పటికే ఈ ప్లాన్ లో ఉన్నారు.",e9:"మీరు ఇప్పుడు ఈ ప్లాన్ లో లేరు. ముందు మళ్లీ చేరమని అడగండి.",e10:"ఆ రోజు ప్లాన్ మొదలయ్యే ముందు ఉంది.",e11:"ఆ రోజును ఇప్పుడు లెక్కించలేను. దయచేసి రోజు లేకుండా సమయం చెప్పండి.",fCancel:"ఈసారి నేను అమ్మను",wT:"ఈసారి మీరు అమ్మడం లేదు",wB:"మీ FPO మిమ్మల్ని ఈ ప్లాన్ నుండి తీసేశారు. ఇది పొరపాటు అయితే మీ FPOకి కాల్ చేయండి. మళ్లీ అమ్మాలంటే మళ్లీ చేరమని అడగండి.",
- wBtn:"నేను మళ్లీ అమ్మాలనుకుంటున్నాను",cDay:"రోజు",dNone:"ప్లాన్ రోజు",dToday:"ఈ రోజు",dTom:"రేపు",dAfter:"ఎల్లుండి"
+ wBtn:"నేను మళ్లీ అమ్మాలనుకుంటున్నాను",cDay:"రోజు",dNone:"ప్లాన్ రోజు",dToday:"ఈ రోజు",dTom:"రేపు",dAfter:"ఎల్లుండి",
+ offlineReview:"మీ అభ్యర్థనను పరిశీలించండి",offlineExplain:"సేవ్ చేసే ముందు వివరాలను తనిఖీ చేయండి. ఇంటర్నెట్ వచ్చినప్పుడు పంపబడుతుంది; FPO ఆమోదం ఇంకా అవసరం.",offlineConfirm:"ఈ ఫోన్‌లో అభ్యర్థనను సేవ్ చేయండి",offlineCancel:"వివరాలను మార్చండి",offlineQueued:"ఈ ఫోన్‌లో సేవ్ అయింది. ఇంటర్నెట్ వచ్చినప్పుడు పంపబడుతుంది.",offlineDuplicate:"ఈ అభ్యర్థన ఇప్పటికే ఆఫ్‌లైన్ జాబితాలో ఉంది.",offlineWaiting:"ఇంటర్నెట్ కోసం వేచి ఉంది",offlineSyncing:"సమకాలీకరిస్తోంది",offlineSynced:"మీ FPOకి పంపబడింది",offlineConflict:"FPO పరిశీలన అవసరం",offlineFailed:"పంపడం సాధ్యం కాలేదు",offlineStatus:"ఆఫ్‌లైన్‌లో సేవ్ చేసిన అభ్యర్థనలు",offlineRetry:"మళ్లీ ప్రయత్నించండి",
 },
 hi: {
  fee:"ऑपरेटर शुल्क",low:"अगर मंडी भाव लगभग 10% गिरें या खर्च बढ़े, तो आपको कम से कम {v} मिल सकता है।",eyeOn:"PIN दिखाएं",eyeOff:"PIN छिपाएं",cMic:"टाइप करने की जगह बोलें",cMicOn:"सुन रहा हूँ... अब बोलें। रोकने के लिए फिर दबाएँ।",cMicNone:"मुझे कुछ सुनाई नहीं दिया। माइक्रोफ़ोन दबाकर फिर कोशिश करें।",cMicDenied:"माइक्रोफ़ोन बंद है। ब्राउज़र सेटिंग में अनुमति दें, या टाइप करें।",cMicNet:"आवाज़ के लिए इंटरनेट चाहिए। कृपया टाइप करें।",cMicFail:"आवाज़ काम नहीं की। कृपया टाइप करें।",pnAdd:"मेरा प्लान बदलने पर मुझे बताएं",pnOn:"इस फ़ोन पर नोटिफ़िकेशन चालू हैं।",
@@ -54,7 +56,8 @@ hi: {
  cStale:"आपकी जानकारी बदल गई है। कृपया फिर से भेजें।",cFail:"कुछ गड़बड़ हो गई। फिर कोशिश करें।",cMine:"आपके अनुरोध",cNone:"अभी कोई अनुरोध नहीं।",cWd:"यह अनुरोध रद्द करें",sP:"FPO के जवाब का इंतज़ार",sA:"मंज़ूर",sR:"नहीं हो सकता",sW:"रद्द किया",sE:"समय निकल गया",r1:"बहुत देर हो चुकी",r2:"नहीं हो सकता",
  r3:"गाड़ी में जगह नहीं",r4:"आपका FPO यह नहीं कर सका",e0:"बताएँ क्या बदलना है: कितने किलो, या कौन सा समय।",e1:"आपने एक ही चीज़ दो बार बताई। उसके लिए एक ही मान भेजें।",e2:"मात्रा 0 से ज़्यादा और अधिकतम {m} किलो होनी चाहिए।",e3:"तैयार होने का समय 00:00 से पहले नहीं हो सकता।",e4:"आख़िरी समय बहुत दूर है।",e5:"तैयार होने का समय निकलने के समय से पहले होना चाहिए।",e6:"यह आपकी मौजूदा योजना जैसा ही है। कुछ नहीं बदलेगा।",e12:"आपके माल के लिए ट्रक पहले से तय है, यानी आप पहले से पूलिंग में हैं।",e13:"आप पहले से ट्रक का इंतज़ार कर रहे हैं और आपके FPO को पता है। कम भाव से यह नहीं बदलेगा।",e14:"आपके व्यापारी का भाव ({q} रुपये किलो) सामान्य दरवाज़े के भाव (लगभग {v} रुपये किलो) से कम नहीं है, इसलिए यहीं बेचना ठीक है।",e15:"अभी मैं आपकी ट्रिप नहीं देख पा रहा हूँ। कृपया बाद में फिर कोशिश करें।",e16:"यह भाव एक किलो के लिए बहुत ज़्यादा लगता है। कृपया जाँच लें।",pJoin:"आपका व्यापारी {q} रुपये किलो दे रहा है (उम्मीद लगभग {v})। पूलिंग में शामिल होने का अनुरोध।",pJoin0:"आपका व्यापारी {q} रुपये किलो दे रहा है। पूलिंग में शामिल होने का अनुरोध।",fJoin:"मेरा व्यापारी कम दे रहा है: पूलिंग में शामिल हों",cQuote:"व्यापारी का भाव (रुपये प्रति किलो)",qJoin:"पूलिंग में शामिल होने को कहें",pOut:"इस बार आप नहीं बेचेंगे",pIn:"आप फिर से बेचेंगे",dNext:"अगले दिन",
  dMany:"{n} दिन बाद",sS:"अब ज़रूरत नहीं",cMax:"आपके कई अनुरोध पहले से इंतज़ार में हैं। एक रद्द करें।",cDup:"आप यही पहले माँग चुके हैं।",e7:"आप पहले से इस योजना से बाहर हैं।",e8:"आप पहले से इस योजना में हैं।",e9:"आप अभी इस योजना में नहीं हैं। पहले फिर से जुड़ने को कहें।",e10:"वह दिन योजना शुरू होने से पहले है।",e11:"मैं अभी वह दिन तय नहीं कर पा रहा। कृपया बिना दिन के समय बताएँ।",fCancel:"इस बार मैं नहीं बेचूँगा",wT:"इस बार आप नहीं बेच रहे",wB:"आपके FPO ने आपको इस योजना से हटा दिया है। अगर यह गलती है तो अपने FPO को फ़ोन करें। फिर से बेचना हो तो फिर से जुड़ने को कहें।",
- wBtn:"मैं फिर से बेचना चाहता हूँ",cDay:"दिन",dNone:"योजना का दिन",dToday:"आज",dTom:"कल",dAfter:"परसों"
+ wBtn:"मैं फिर से बेचना चाहता हूँ",cDay:"दिन",dNone:"योजना का दिन",dToday:"आज",dTom:"कल",dAfter:"परसों",
+ offlineReview:"अपना अनुरोध जाँचें",offlineExplain:"सेव करने से पहले विवरण जाँचें। इंटरनेट लौटने पर भेजा जाएगा और FPO की मंज़ूरी फिर भी ज़रूरी होगी।",offlineConfirm:"इस फ़ोन पर अनुरोध सेव करें",offlineCancel:"विवरण बदलें",offlineQueued:"इस फ़ोन पर सेव हो गया। इंटरनेट लौटने पर भेजा जाएगा।",offlineDuplicate:"यह अनुरोध पहले से ऑफ़लाइन सूची में है।",offlineWaiting:"इंटरनेट की प्रतीक्षा",offlineSyncing:"सिंक हो रहा है",offlineSynced:"आपके FPO को भेज दिया गया",offlineConflict:"FPO की समीक्षा ज़रूरी",offlineFailed:"सिंक नहीं हो सका",offlineStatus:"ऑफ़लाइन सेव किए गए अनुरोध",offlineRetry:"फिर कोशिश करें",
 },
 ta: {
  fee:"இயக்குநர் கட்டணம்",low:"மண்டி விலை சுமார் 10% குறைந்தாலோ செலவு கூடினாலோ, உங்களுக்கு குறைந்தது {v} கிடைக்கலாம்.",eyeOn:"PIN-ஐக் காட்டு",eyeOff:"PIN-ஐ மறை",cMic:"தட்டச்சு செய்யாமல் பேசுங்கள்",cMicOn:"கேட்கிறேன்... இப்போது பேசுங்கள். நிறுத்த மீண்டும் தட்டவும்.",cMicNone:"எனக்கு எதுவும் கேட்கவில்லை. மைக்ரோஃபோனைத் தட்டி மீண்டும் முயற்சிக்கவும்.",cMicDenied:"மைக்ரோஃபோன் தடுக்கப்பட்டுள்ளது. உலாவி அமைப்புகளில் அனுமதியுங்கள், அல்லது தட்டச்சு செய்யுங்கள்.",cMicNet:"குரலுக்கு இணையம் தேவை. தயவுசெய்து தட்டச்சு செய்யுங்கள்.",cMicFail:"குரல் வேலை செய்யவில்லை. தயவுசெய்து தட்டச்சு செய்யுங்கள்.",pnAdd:"என் திட்டம் மாறினால் எனக்குத் தெரிவிக்கவும்",pnOn:"இந்த ஃபோனில் அறிவிப்புகள் இயக்கத்தில் உள்ளன.",
@@ -72,7 +75,8 @@ ta: {
  cStale:"உங்கள் விவரங்கள் மாறிவிட்டன. தயவுசெய்து மீண்டும் கேளுங்கள்.",cFail:"ஏதோ தவறு நடந்தது. மீண்டும் முயற்சிக்கவும்.",cMine:"உங்கள் கோரிக்கைகள்",cNone:"இன்னும் கோரிக்கைகள் இல்லை.",cWd:"இந்தக் கோரிக்கையை ரத்து செய்",sP:"FPO பதிலுக்காக காத்திருக்கிறது",sA:"ஒப்புக்கொள்ளப்பட்டது",sR:"இயலாது",sW:"ரத்து செய்யப்பட்டது",sE:"காலாவதியானது",r1:"மிகவும் தாமதம்",r2:"இயலாது",
  r3:"வாகனத்தில் இடம் இல்லை",r4:"உங்கள் FPO-வால் முடியவில்லை",e0:"என்ன மாற்ற வேண்டும் என்று சொல்லுங்கள்: எத்தனை கிலோ, அல்லது எந்த நேரம்.",e1:"ஒரே விஷயத்தை இரண்டு முறை சொன்னீர்கள். அதற்கு ஒரு மதிப்பு மட்டும் அனுப்புங்கள்.",e2:"அளவு 0-க்கு மேல், அதிகபட்சம் {m} கிலோ இருக்க வேண்டும்.",e3:"தயாராகும் நேரம் 00:00-க்கு முன் இருக்க முடியாது.",e4:"கடைசி நேரம் மிகவும் தொலைவில் உள்ளது.",e5:"தயாராகும் நேரம் புறப்படும் நேரத்துக்கு முன் இருக்க வேண்டும்.",e6:"இது உங்கள் தற்போதைய திட்டத்துக்கு சமம். எதுவும் மாறாது.",e12:"உங்கள் விளைபொருளுக்கு ஏற்கனவே லாரி திட்டமிடப்பட்டுள்ளது, அதாவது நீங்கள் ஏற்கனவே பூலிங்கில் இருக்கிறீர்கள்.",e13:"நீங்கள் ஏற்கனவே லாரிக்காகக் காத்திருக்கிறீர்கள், உங்கள் FPO-வுக்குத் தெரியும். குறைந்த விலை அதை மாற்றாது.",e14:"உங்கள் வியாபாரியின் விலை ({q} ரூபாய் கிலோ) வழக்கமான வீட்டு விலையை (சுமார் {v} ரூபாய் கிலோ) விடக் குறைவு அல்ல, அதனால் வீட்டில் விற்பது சரிதான்.",e15:"இப்போது உங்கள் பயணத்தைப் பார்க்க முடியவில்லை. பிறகு மீண்டும் முயற்சி செய்யுங்கள்.",e16:"ஒரு கிலோவுக்கு இந்த விலை மிக அதிகமாகத் தெரிகிறது. சரிபாருங்கள்.",pJoin:"உங்கள் வியாபாரி கிலோவுக்கு {q} ரூபாய் தருகிறார் (எதிர்பார்த்தது சுமார் {v}). பூலிங்கில் சேரக் கோரிக்கை.",pJoin0:"உங்கள் வியாபாரி கிலோவுக்கு {q} ரூபாய் தருகிறார். பூலிங்கில் சேரக் கோரிக்கை.",fJoin:"என் வியாபாரி குறைவாகத் தருகிறார்: பூலிங்கில் சேர",cQuote:"வியாபாரி தரும் விலை (கிலோவுக்கு ரூபாய்)",qJoin:"பூலிங்கில் சேரக் கேளுங்கள்",pOut:"இந்த முறை நீங்கள் விற்க மாட்டீர்கள்",pIn:"நீங்கள் மீண்டும் விற்பீர்கள்",dNext:"அடுத்த நாள்",
  dMany:"{n} நாட்கள் கழித்து",sS:"இனி தேவையில்லை",cMax:"உங்களுக்கு ஏற்கனவே பல கோரிக்கைகள் காத்திருக்கின்றன. ஒன்றை ரத்து செய்யுங்கள்.",cDup:"இதையே நீங்கள் ஏற்கனவே கேட்டுவிட்டீர்கள்.",e7:"நீங்கள் ஏற்கனவே இந்தத் திட்டத்திலிருந்து வெளியே உள்ளீர்கள்.",e8:"நீங்கள் ஏற்கனவே இந்தத் திட்டத்தில் உள்ளீர்கள்.",e9:"நீங்கள் இப்போது இந்தத் திட்டத்தில் இல்லை. முதலில் மீண்டும் சேரச் சொல்லுங்கள்.",e10:"அந்த நாள் திட்டம் தொடங்கும் முன் உள்ளது.",e11:"அந்த நாளை இப்போது கணக்கிட முடியவில்லை. தயவுசெய்து நாள் இல்லாமல் நேரத்தைச் சொல்லுங்கள்.",fCancel:"இந்த முறை நான் விற்க மாட்டேன்",wT:"இந்த முறை நீங்கள் விற்கவில்லை",wB:"உங்கள் FPO உங்களை இந்தத் திட்டத்திலிருந்து நீக்கிவிட்டார். இது தவறு என்றால் உங்கள் FPO-வை அழையுங்கள். மீண்டும் விற்க விரும்பினால் மீண்டும் சேரச் சொல்லுங்கள்.",
- wBtn:"நான் மீண்டும் விற்க விரும்புகிறேன்",cDay:"நாள்",dNone:"திட்டத்தின் நாள்",dToday:"இன்று",dTom:"நாளை",dAfter:"நாளை மறுநாள்"
+ wBtn:"நான் மீண்டும் விற்க விரும்புகிறேன்",cDay:"நாள்",dNone:"திட்டத்தின் நாள்",dToday:"இன்று",dTom:"நாளை",dAfter:"நாளை மறுநாள்",
+ offlineReview:"உங்கள் கோரிக்கையைச் சரிபார்க்கவும்",offlineExplain:"சேமிப்பதற்கு முன் விவரங்களைச் சரிபார்க்கவும். இணையம் திரும்பியதும் அனுப்பப்படும்; FPO ஒப்புதல் இன்னும் தேவை.",offlineConfirm:"இந்தத் தொலைபேசியில் கோரிக்கையைச் சேமிக்கவும்",offlineCancel:"விவரங்களை மாற்றவும்",offlineQueued:"இந்தத் தொலைபேசியில் சேமிக்கப்பட்டது. இணையம் திரும்பியதும் அனுப்பப்படும்.",offlineDuplicate:"இந்தக் கோரிக்கை ஏற்கனவே ஆஃப்லைன் பட்டியலில் உள்ளது.",offlineWaiting:"இணையத்திற்காக காத்திருக்கிறது",offlineSyncing:"ஒத்திசைக்கிறது",offlineSynced:"உங்கள் FPO-க்கு அனுப்பப்பட்டது",offlineConflict:"FPO மதிப்பாய்வு தேவை",offlineFailed:"ஒத்திசைக்க முடியவில்லை",offlineStatus:"ஆஃப்லைனில் சேமித்த கோரிக்கைகள்",offlineRetry:"மீண்டும் முயற்சிக்கவும்",
 }};
 // ---- Privacy and consent (backend consent.py). CONSENT_V must equal consent.CURRENT_VERSION; a test checks it.
 const CONSENT_V = "2026-12-v1";
@@ -246,7 +250,7 @@ function clear() { ["token", "card", "cardAt"].forEach(k => localStorage.removeI
 async function load() {
   try {
     const r = await fetch(API + "/farmer/me", { headers: { Authorization: "Bearer " + S.token } }); S.online = true;
-    if (r.ok) { S.card = await r.json(); S.at = Date.now(); localStorage.card = JSON.stringify(S.card); localStorage.cardAt = S.at; if (S.card.fpo_phone) localStorage.fpoPhone = S.card.fpo_phone; S.view = S.view === "phone" || S.view === "otp" || S.view === "chat" ? S.view : wantPhone() ? "phone" : "card"; }
+    if (r.ok) { S.card = await r.json(); S.at = Date.now(); localStorage.card = JSON.stringify(S.card); localStorage.cardAt = S.at; if (S.card.fpo_phone) localStorage.fpoPhone = S.card.fpo_phone; S.view = S.view === "phone" || S.view === "otp" || S.view === "chat" ? S.view : wantPhone() ? "phone" : "card"; if (S.online) setTimeout(() => void syncOfflineRequests(), 0); }
     else if (r.status === 401) { clear(); S.view = "msg"; S.msg = "user:ex"; }
     else { const d = (await r.json().catch(() => ({}))).detail || ""; S.view = "msg"; S.msg = /published/i.test(d) ? "clock:nr" : "alert:np"; }
   } catch { S.online = false; S.view = S.card ? "card" : "msg"; S.msg = "off:ns"; }
@@ -391,8 +395,8 @@ const RSN = { too_late: "r1", not_possible: "r2", capacity: "r3", other: "r4" };
 const STW = { pending: "sP", approved: "sA", rejected: "sR", withdrawn: "sW", expired: "sE", superseded: "sS" };
 const chatInit = () => ({ msgs: [], text: "", busy: false, draft: null, form: false, reqs: null, f: { field: "qty_kg", how: "set", v: "", day: "" }, focus: true, mic: "" });
 const CH = () => S.chat || (S.chat = chatInit());
-const chatOk = () => !!(S.token && S.card && S.online && S.view === "card");
-function fab() {   // the round button, bottom right, on the card screen only (it needs the server)
+const chatOk = () => !!(S.token && S.card && S.view === "card");
+function fab() {   // The structured form also works offline; only free-text AI needs a connection.
   const b = $("#fab"), on = chatOk(); b.hidden = !on; document.body.classList.toggle("hasfab", on);
   if (on) { b.innerHTML = ic("chat"); b.setAttribute("aria-label", t("chat")); b.title = t("chat"); }
 }
@@ -435,14 +439,129 @@ const lineTxt = l => l.field === "trader_quote_per_kg" ? t(l.from ? "pJoin" : "p
   : t(FLD[l.field]) + ": " + (l.field === "qty_kg" ? esc(l.from) + " \u2192 " + esc(l.to)
     : esc(tshow(l.from)) + (l.from_day ? " (" + esc(dayTxt(l.from_day)) + ")" : "") + " \u2192 " + esc(tshow(l.to)) + (l.to_day ? " (" + esc(dayTxt(l.to_day)) + ")" : ""));
 const mtext = m => esc(m.k ? t(m.k, m.v) : m.text);
+// Structured offline requests use IndexedDB (with a localStorage fallback for older browsers).
+const offlineKey = () => `farmroute.offlineRequests.${S.card && S.card.farmer_id || "unknown"}`;
+let OFFLINE_CACHE = [];
+function offlineItems() { return OFFLINE_CACHE; }
+function openOfflineDb() {
+  return new Promise((resolve, reject) => {
+    if (!("indexedDB" in window)) return reject(new Error("IndexedDB unavailable"));
+    const req = indexedDB.open("farmroute-offline", 1);
+    req.onupgradeneeded = () => { if (!req.result.objectStoreNames.contains("requests")) req.result.createObjectStore("requests", { keyPath: "id" }); };
+    req.onsuccess = () => resolve(req.result); req.onerror = () => reject(req.error);
+  });
+}
+async function loadOfflineItems() {
+  const farmerId = S.card && S.card.farmer_id;
+  if (!farmerId) { OFFLINE_CACHE = []; return OFFLINE_CACHE; }
+  try {
+    const db = await openOfflineDb();
+    const all = await new Promise((resolve, reject) => { const tx = db.transaction("requests", "readonly"); const r = tx.objectStore("requests").getAll(); r.onsuccess = () => resolve(r.result); r.onerror = () => reject(r.error); });
+    db.close(); OFFLINE_CACHE = all.filter(x => x.farmer_id === farmerId);
+  } catch { try { OFFLINE_CACHE = JSON.parse(localStorage.getItem(offlineKey()) || "[]"); } catch { OFFLINE_CACHE = []; } }
+  // A tab may close or the browser may be killed while a request is marked syncing.
+  // The server's idempotency key makes replay safe, so recover these rows on next launch.
+  let recovered = false;
+  OFFLINE_CACHE = OFFLINE_CACHE.map(item => {
+    if (item.status !== "syncing") return item;
+    recovered = true;
+    return { ...item, status: "queued", error: "" };
+  });
+  if (recovered) await saveOfflineItems(OFFLINE_CACHE);
+  return OFFLINE_CACHE;
+}
+async function saveOfflineItems(items) {
+  OFFLINE_CACHE = items;
+  const farmerId = S.card && S.card.farmer_id;
+  try {
+    const db = await openOfflineDb();
+    await new Promise((resolve, reject) => { const tx = db.transaction("requests", "readwrite"); const store = tx.objectStore("requests");
+      store.getAll().onsuccess = e => { (e.target.result || []).filter(x => x.farmer_id === farmerId).forEach(x => store.delete(x.id)); items.forEach(x => store.put({ ...x, farmer_id: farmerId })); };
+      tx.oncomplete = resolve; tx.onerror = () => reject(tx.error); }); db.close();
+  } catch { localStorage.setItem(offlineKey(), JSON.stringify(items)); }
+}
+async function stageOfflineRequest(structured) {
+  const C = CH(); C.offlinePending = structured; render();
+}
+function offlineRequestSummary(structured) {
+  if (structured.participation === "cancel") return t("fCancel");
+  if (structured.participation === "rejoin") return t("wBtn");
+  if (structured.pool_join) return `${t("fJoin")}: ₹${structured.pool_join.quote_per_kg}/kg`;
+  return (structured.changes || []).map(c => {
+    const label = t(FLD[c.field] || c.field);
+    if (c.mode === "at") {
+      const dayKey = ({ today: "dToday", tomorrow: "dTom", day_after_tomorrow: "dAfter" })[c.day] || "dNone";
+      return `${label}: ${t(dayKey)} ${c.clock}`;
+    }
+    const amount = Math.abs(Number(c.value) || 0);
+    const modeKey = c.field === "qty_kg"
+      ? (c.mode === "set" ? "hQs" : c.value < 0 ? "hQl" : "hQm")
+      : (c.mode === "set" ? "hTs" : c.value < 0 ? "hTl" : "hTm");
+    const val = c.field === "qty_kg" ? `${amount} kg` : `${amount} h`;
+    return `${label}: ${t(modeKey)} ${val}`;
+  }).join("; ");
+}
+async function queueOfflineRequest(structured) {
+  await loadOfflineItems();
+  const items = offlineItems(), signature = JSON.stringify(structured);
+  if (items.some(x => x.signature === signature && ["queued", "syncing", "synced"].includes(x.status))) {
+    CH().offlinePending = null; CH().msgs.push({ k: "offlineDuplicate" }); render(); return;
+  }
+  const id = `${S.card.farmer_id}-${crypto.randomUUID ? crypto.randomUUID() : `${Date.now()}-${Math.random()}`}`;
+  items.push({ id, signature, structured, created_at: Date.now(), submitted_at: Date.now() / 1000, status: "queued", request_id: null, error: "" });
+  await saveOfflineItems(items); CH().offlinePending = null; CH().msgs.push({ k: "offlineQueued" }); render();
+  if (S.online) void syncOfflineRequests();
+}
+let OFFLINE_SYNCING = false, OFFLINE_RETRY_TIMER = null, OFFLINE_RETRY_COUNT = 0;
+function scheduleOfflineRetry() {
+  if (OFFLINE_RETRY_TIMER) return;
+  const delay = Math.min(60000, 2000 * (2 ** Math.min(OFFLINE_RETRY_COUNT++, 5)));
+  OFFLINE_RETRY_TIMER = setTimeout(() => { OFFLINE_RETRY_TIMER = null; void syncOfflineRequests(); }, delay);
+}
+async function syncOfflineRequests() {
+  if (OFFLINE_SYNCING || !S.token || !S.online || !S.card) return;
+  OFFLINE_SYNCING = true;
+  let transient = false;
+  try {
+    await loadOfflineItems(); const items = offlineItems();
+    for (const item of items) {
+      if (item.status !== "queued") continue;
+      item.status = "syncing"; await saveOfflineItems(items);
+      const x = await cApi("/farmer/offline-requests", "POST", {
+        client_request_id: item.id, structured: item.structured, submitted_at: item.submitted_at
+      });
+      if (x && x.r.ok && x.j && x.j.status === "synced" && x.j.request_id) {
+        item.request_id = x.j.request_id; item.status = "synced"; item.error = ""; OFFLINE_RETRY_COUNT = 0;
+      } else if (!x || x.r.status === 408 || x.r.status === 425 || x.r.status === 429 || x.r.status >= 500) {
+        // Timeouts, throttling and server/network errors are retryable; do not strand
+        // a farmer behind a manual retry for a temporary connectivity problem.
+        item.status = "queued"; item.error = ""; transient = true;
+        if (!x) S.online = navigator.onLine !== false;
+      } else {
+        item.status = x.r.status === 409 ? "conflict" : "failed";
+        item.error = x.j && (x.j.detail || x.j.message) || t("offlineFailed");
+      }
+      await saveOfflineItems(items);
+      if (transient) break;
+    }
+    if (S.view === "chat") { await chatReqs(); render(); }
+  } finally {
+    OFFLINE_SYNCING = false;
+    if (transient && S.online) scheduleOfflineRetry();
+  }
+}
+window.addEventListener("online", () => { S.online = true; OFFLINE_RETRY_COUNT = 0; if (S.view === "chat") render(); void syncOfflineRequests(); });
+window.addEventListener("offline", () => { S.online = false; if (S.view === "chat") render(); });
 function chatView() {
+  if (!OFFLINE_CACHE.length && S.card) void loadOfflineItems().then(() => { if (S.view === "chat") render(); });
   const C = CH(), f = C.f, time = f.field !== "qty_kg", d = C.draft;
   const bub = m => `<div style="align-self:${m.me ? "flex-end" : "flex-start"};max-width:90%;padding:12px 14px;border-radius:14px;${m.me ? "background:#1E4D3A;color:#fff" : "background:#F2F6F3"}">${mtext(m)}</div>`;
   const opt = (v, k, cur) => `<option value="${v}"${v === cur ? " selected" : ""}>${t(k)}</option>`;
   const hk = time ? { set: "hTs", more: "hTm", less: "hTl" } : { set: "hQs", more: "hQm", less: "hQl" };
   const bottom = C.busy ? `<div class="note" role="status" style="font-size:17px">${t("cBusy")}</div>`
+    : C.offlinePending ? `<section class="slip" style="padding-top:12px"><b>${t("offlineReview")}</b><p>${t("offlineExplain")}</p><div style="font-size:19px">${esc(offlineRequestSummary(C.offlinePending))}</div></section>${btn("offlineConfirm", t("offlineConfirm"), "green")}${btn("offlineCancel", t("offlineCancel"), "line")}`
     : d ? `<section class="slip" style="padding-top:12px"><b>${t("cUnd")}</b>${d.lines.map(l => `<div style="padding-top:10px;font-size:20px">${lineTxt(l)}</div>`).join("")}</section>${btn("cYes", t("cYes"), "green")}${btn("cNo", t("cNo"), "line")}`
-    : C.form || !aiOk() ? (() => {
+    : C.form || !aiOk() || !S.online ? (() => {
       const out = !!(S.card && S.card.status === "withdrawn"), fld = out ? "rejoin" : f.field, tm = fld === "ready_hr" || fld === "deadline_hr", canJoin = !!(S.card && S.card.status === "farmgate");
       const opts = out ? `<option value="rejoin" selected>${t("wBtn")}</option>`
         : Object.keys(FLD).map(k => opt(k, FLD[k], f.field)).join("") + opt("cancel", "fCancel", f.field) + (canJoin ? opt("join", "fJoin", f.field) : "");
@@ -460,9 +579,12 @@ function chatView() {
       ${r.submitted_by === "operator" ? `<div style="padding-top:6px;font-size:17px;color:#3E5247">${t("asBy", { n: esc(r.assisted_by || "") })}</div>` : ""}
       ${r.changes.map(l => `<div style="padding-top:6px">${lineTxt(l)}</div>`).join("")}
       ${r.status === "pending" ? `<button class="link" data-act="cWd" data-id="${r.id}">${t("cWd")}</button>` : ""}</section>`).join("");
+  const offline = offlineItems();
+  const offlinePanel = offline.length ? `<h2 style="font-size:22px;margin:12px 0 0">${t("offlineStatus")}</h2>` + offline.map(x => `<section class="slip" style="padding:9px 12px"><b>${t(x.status === "queued" ? "offlineWaiting" : x.status === "syncing" ? "offlineSyncing" : x.status === "synced" ? "offlineSynced" : x.status === "conflict" ? "offlineConflict" : "offlineFailed")}</b><div style="font-size:13px;color:#52645A">${new Date(x.created_at).toLocaleString()}</div>${x.status === "failed" ? `<button class="link" data-act="offlineRetry" data-id="${esc(x.id)}">${t("offlineRetry")}</button>` : ""}</section>`).join("") : "";
   return `<div class="body"><div class="row"><button class="link" data-act="home">\u2039 ${t("back")}</button>${langBar()}</div>
     <h1 class="mid" style="font-size:30px">${t("cTitle")}</h1>
-    <div class="col" style="gap:10px;align-items:stretch" aria-live="polite">${C.msgs.map(bub).join("")}</div>${bottom}${reqs}</div>`;
+    ${!S.online ? `<div class="off" role="status">${ic("off")}<span>${t("offlineExplain")}</span></div>` : ""}
+    <div class="col" style="gap:10px;align-items:stretch" aria-live="polite">${C.msgs.map(bub).join("")}</div>${bottom}${offlinePanel}${reqs}</div>`;
 }
 // One call to the backend with the farmer's token; null when the phone cannot reach it.
 async function cApi(path, method, body) {
@@ -474,6 +596,7 @@ async function cApi(path, method, body) {
 const cFail = (C, x) => { if (x && x.r.status === 401) { ex(); return render(); }
   C.msgs.push({ k: !x ? "net" : x.r.status === 429 ? "cMany" : x.r.status === 409 ? "cClosed" : "cFail" }); render(); };
 async function chatReqs() {
+  await loadOfflineItems();
   const x = await cApi("/farmer/requests");
   if (x && x.r.status === 401) { ex(); return render(); }
   if (x && x.r.ok && S.chat) S.chat.reqs = x.j.requests;
@@ -498,21 +621,22 @@ function cSend() {
 }
 function cFormSend() {
   const C = CH(), f = C.f; if (C.busy) return; let v;
-  if (S.card && S.card.status === "withdrawn") return cChat({ structured: { participation: "rejoin" } });
-  if (f.field === "cancel") return cChat({ structured: { participation: "cancel" } });
+  const sendStructured = body => { if (!S.online) return stageOfflineRequest(body.structured); return cChat(body); };
+  if (S.card && S.card.status === "withdrawn") return sendStructured({ structured: { participation: "rejoin" } });
+  if (f.field === "cancel") return sendStructured({ structured: { participation: "cancel" } });
   if (f.field === "join") {   // "my trader pays less": the price is per kg, the server checks it against the expected price
     const q = parseFloat(String(f.v).replace(",", "."));
     if (!isFinite(q) || q <= 0) { C.msgs.push({ k: "e0" }); return render(); }
-    return cChat({ structured: { pool_join: { quote_per_kg: q } } });
+    return sendStructured({ structured: { pool_join: { quote_per_kg: q } } });
   }
   if (f.field !== "qty_kg" && f.how === "set" && f.day) {   // a time on a named day: the server works out the hour
     if (!/^\d{1,2}:\d{2}$/.test(f.v)) { C.msgs.push({ k: "e0" }); return render(); }
-    return cChat({ structured: { changes: [{ field: f.field, mode: "at", day: f.day, clock: f.v }] } });
+    return sendStructured({ structured: { changes: [{ field: f.field, mode: "at", day: f.day, clock: f.v }] } });
   }
   if (f.field !== "qty_kg" && f.how === "set") { const m = /^(\d{1,2}):(\d{2})$/.exec(f.v); v = m ? +m[1] + +m[2] / 60 : NaN; }
   else v = parseFloat(String(f.v).replace(",", "."));
   if (!isFinite(v) || (f.how !== "set" && v < 0)) { C.msgs.push({ k: "e0" }); return render(); }
-  return cChat({ structured: { changes: [{ field: f.field, mode: f.how === "set" ? "set" : "shift", value: f.how === "less" ? -v : v }] } });
+  return sendStructured({ structured: { changes: [{ field: f.field, mode: f.how === "set" ? "set" : "shift", value: f.how === "less" ? -v : v }] } });
 }
 async function cYes() {
   const C = CH(); if (!C.draft || C.busy) return; C.busy = true; render();
@@ -538,9 +662,9 @@ function withdrawnView(c) {
 }
 const CHAT = { cMic, qJoin() {   // from "check a trader's offer": hand that offer to the chat as a join-the-pooling request
     const q = parseFloat(($("#q") || {}).value); if (!(q > 0)) return; hush(); const C = CH(); C.msgs = []; C.draft = null; C.focus = false;
-    S.err = ""; S.view = "chat"; render(); chatReqs(); cChat({ structured: { pool_join: { quote_per_kg: q } } }); }, rejoin() { hush(); const C = CH(); C.msgs = []; C.draft = null; C.focus = false; S.err = ""; S.view = "chat"; render(); chatReqs(); cChat({ structured: { participation: "rejoin" } }); }, chat() { hush(); if (!cn().decided) return openConsent(false); const C = CH(); C.focus = true; C.form = !aiOk(); S.err = ""; S.view = "chat"; render(); chatReqs(); },
+    S.err = ""; S.view = "chat"; render(); chatReqs(); cChat({ structured: { pool_join: { quote_per_kg: q } } }); }, rejoin() { hush(); const C = CH(); C.msgs = []; C.draft = null; C.focus = false; S.err = ""; S.view = "chat"; render(); chatReqs(); cChat({ structured: { participation: "rejoin" } }); }, chat() { hush(); if (S.online && !cn().decided) return openConsent(false); const C = CH(); C.focus = true; C.form = !aiOk(); S.err = ""; S.view = "chat"; render(); chatReqs(); },
   cnYes() { cnSend(true); }, cnNo() { cnSend(false); }, cnOpen() { openConsent(false); }, pvOpen() { hush(); S.err = ""; S.view = "privacy"; render(); }, pvWd,
-  cSend, cFormSend, cYes, cNo, cWd, cFormOn() { CH().form = true; render(); }, cTxtOn() { const C = CH(); C.form = false; C.focus = true; render(); } };
+  cSend, cFormSend, cYes, cNo, cWd, offlineConfirm() { const C = CH(), body = C.offlinePending; if (body) void queueOfflineRequest(body); }, offlineCancel() { CH().offlinePending = null; render(); }, offlineRetry(a) { const xs = offlineItems(); const x = xs.find(q => q.id === a.dataset.id); if (x) { x.status = "queued"; x.error = ""; void saveOfflineItems(xs).then(() => syncOfflineRequests()); render(); } }, cFormOn() { CH().form = true; render(); }, cTxtOn() { const C = CH(); C.form = false; C.focus = true; render(); } };
 document.addEventListener("input", e => { const C = S.chat; if (!C) return; if (e.target.id === "cq") C.text = e.target.value; else if (e.target.id === "cv") C.f.v = e.target.value; });
 document.addEventListener("change", e => {   // the form's drop-downs change what kind of value the box takes
   const C = S.chat, id = e.target.id; if (!C || (id !== "cf" && id !== "ch" && id !== "cdy")) return;

@@ -10,6 +10,7 @@ import { DataView } from "./views/DataView";
 import { MapView } from "./views/MapView";
 import { PlanView } from "./views/PlanView";
 import { RequestsView } from "./views/RequestsView";
+import { CopilotView } from "./views/CopilotView";
 import { AccessView } from "./views/AccessView";
 import { ScenariosView } from "./views/ScenariosView";
 
@@ -56,6 +57,7 @@ function Shell() {
         {view === "dash" && <section id="view-dash" className="view active"><PlanView go={go} /></section>}
         {view === "access" && <section id="view-access" className="view active"><AccessView go={go} /></section>}
         {view === "requests" && <section id="view-requests" className="view active"><RequestsView /></section>}
+        {view === "copilot" && <section id="view-copilot" className="view active"><CopilotView /></section>}
         {view === "cold" && <section id="view-cold" className="view active"><ColdChainView /></section>}
         {view === "compare" && <section id="view-compare" className="view active"><CompareView go={go} /></section>}
         {/* The map keeps its simulation state across tab switches, so it stays mounted once opened. */}
