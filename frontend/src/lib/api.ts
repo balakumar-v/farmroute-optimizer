@@ -41,6 +41,14 @@ export interface ApiClient {
   assistPreview(body: AssistBody): Promise<AssistPreview>;
   assistConfirm(requestId: number, how: AssistHow): Promise<unknown>;
   assistCancel(requestId: number): Promise<unknown>;
+  coldOverview(): Promise<ColdOverview>;
+  coldIncidents(status: string): Promise<{ incidents: ColdIncident[]; reject_reasons: string[] }>;
+  coldIncident(id: number): Promise<ColdIncident>;
+  coldDecide(id: number, body: ColdDecision): Promise<ColdIncident>;
+  coldSummary(id: number, operator: string): Promise<ColdIncident>;
+  coldLimits(): Promise<{ limits: Record<string, ColdLimit>; stale_after_s: number }>;
+  coldSetLimit(crop: string, maxC: number): Promise<unknown>;
+  coldResetLimit(crop: string): Promise<unknown>;
   changeWindow(patch: { is_open?: boolean; plan_day?: string | null }): Promise<WindowState>;
 }
 
@@ -60,6 +68,30 @@ export interface ChangeRequest {
   assist_how?: AssistHow | null;          // how the farmer agreed to the read-back
   assisted_at?: number | null;
 }
+/** Cold-chain watch (backend/coldchain.py): a rule-based check of each vehicle's own sensor against editable crop limits. */
+export type VehicleStatus = "ok" | "excursion" | "stale" | "sensor_fault" | "no_data";
+export interface ColdVehicle {
+  vehicle_id: number; type: string; refrigerated: boolean; kg: number; crops: string[]; farmers: number; limit_c: number; limit_crop: string;
+  status: VehicleStatus; latest: { temp_c: number | null; received_at: number; age_s: number } | null;
+  degree_hours: number | null; minutes_above_limit: number | null; incident_id: number | null;
+}
+export interface ColdOverview { plan_id: number; vehicles: ColdVehicle[]; opened: number[]; hired_trips_unwatched: number; watched: number; idle_refrigerated: number[] }
+export type IncidentStatus = "open" | "escalated" | "approved" | "rejected" | "resolved";
+export interface ColdIncident {
+  id: number; plan_id: number; vehicle_id: number; kind: "excursion" | "stale_sensor" | "sensor_fault"; severity: "warning" | "critical";
+  status: IncidentStatus; opened_at: number; last_seen_at: number; farmer_ids: number[];
+  decided_by: string | null; decided_at: number | null; decision_note: string | null; reason_code: string | null;
+  details: {
+    explanation: string; recommendations: { id: string; text: string }[]; latest: { temp_c: number | null; received_at: number; age_s: number };
+    limit_c: number; limit_crop: string; peak_c: number | null; degree_hours: number | null; minutes_above_limit: number | null; unobserved_minutes: number | null;
+    series: { t: number; temp_c: number }[]; vehicle: { id: number; type: string; refrigerated: boolean; capacity_kg: number };
+    load: { kg: number; crops: string[]; farmers: { farmer_id: number; crop: string; qty_kg: number }[]; markets: number[] };
+    ai_summary?: string; accepted_actions?: string[]; back_in_limit?: { at: number; temp_c: number | null };
+  };
+  events?: { at: number; actor: string; action: string; note: string | null }[];
+}
+export interface ColdDecision { decision: "approve" | "reject" | "escalate"; operator: string; note?: string; reason_code?: string; accepted?: string[] }
+export interface ColdLimit { max_c: number; default_c: number; custom: boolean }
 export type AssistHow = "read_back_in_person" | "read_back_by_phone";
 export interface AssistFarmer {
   farmer_id: number; crop: string; active: boolean; current: { qty: string; ready: string; deadline: string };
@@ -213,6 +245,14 @@ export function createApi(base: string, onConn: (s: ConnState) => void): ApiClie
     assistPreview: (body) => post<AssistPreview>("/assist/preview", body),
     assistConfirm: (requestId, how) => post(`/assist/${requestId}/confirm`, { how }),
     assistCancel: (requestId) => post(`/assist/${requestId}/cancel`),
+    coldOverview: () => req<ColdOverview>("/coldchain/overview"),
+    coldIncidents: (status) => req(`/coldchain/incidents?status=${status}`),
+    coldIncident: (id) => req<ColdIncident>(`/coldchain/incidents/${id}`),
+    coldDecide: (id, body) => post<ColdIncident>(`/coldchain/incidents/${id}/decide`, body),
+    coldSummary: (id, operator) => post<ColdIncident>(`/coldchain/incidents/${id}/summary`, { operator }),
+    coldLimits: () => req("/coldchain/limits"),
+    coldSetLimit: (crop, maxC) => req("/coldchain/limits", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ crop, max_c: maxC }) }),
+    coldResetLimit: (crop) => req(`/coldchain/limits/${encodeURIComponent(crop)}`, { method: "DELETE" }),
     changeWindow: (patch) => req<WindowState>("/change-window", {
       method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(patch),
     }),

@@ -11,3 +11,14 @@ Wiring: module `+` -> 3V3, `OUT` -> GPIO4, `-` -> GND. Power the board over USB-
 3. Upload, open Serial Monitor at 115200; expect `HTTP 200`. Then click Compute plan.
 
 Optional: `pool 4:2` in the Serial Monitor sends per-vehicle readings for the Map tab's Live sensors panel instead.
+
+
+## Per-vehicle sensors (cold-chain watch)
+
+Besides the room node, each vehicle can carry its own sensor. Post to `POST /sensors/reading` with `pool_id` set to
+`<plan_id>:<vehicle_id>` (for example `1:3` for vehicle 3 in plan 1; the Cold chain page shows the exact id). The backend checks
+that vehicle against the safe-temperature limit of the crops on board (`backend/coldchain.py`) as each reading arrives, and a
+vehicle that stops reporting is flagged as *temperature unknown* within about five minutes of the next scan.
+
+No hardware to hand? `python hardware/simulate_vehicle_sensor.py --plan 1 --vehicle 3 --mode hot` (or `normal`, `silent`,
+`fault`) plays the vehicle's sensor. Pass `--admin-token` if the backend has `ADMIN_TOKEN` set, the same as the sketch's `ADMIN_TOKEN`.

@@ -4,6 +4,7 @@ import { BackendBanner, Header, Toasts } from "./components/Shell";
 import { VIEWS } from "./lib/constants";
 import type { ViewName } from "./lib/types";
 import { AppProvider } from "./state/store";
+import { ColdChainView } from "./views/ColdChainView";
 import { CompareView } from "./views/CompareView";
 import { DataView } from "./views/DataView";
 import { MapView } from "./views/MapView";
@@ -55,6 +56,7 @@ function Shell() {
         {view === "dash" && <section id="view-dash" className="view active"><PlanView go={go} /></section>}
         {view === "access" && <section id="view-access" className="view active"><AccessView go={go} /></section>}
         {view === "requests" && <section id="view-requests" className="view active"><RequestsView /></section>}
+        {view === "cold" && <section id="view-cold" className="view active"><ColdChainView /></section>}
         {view === "compare" && <section id="view-compare" className="view active"><CompareView go={go} /></section>}
         {/* The map keeps its simulation state across tab switches, so it stays mounted once opened. */}
         {mapSeen && <section id="view-map" className={"view" + (view === "map" ? " active" : "")}><MapView visible={view === "map"} go={go} /></section>}
