@@ -153,6 +153,28 @@ CREATE TABLE IF NOT EXISTS push_subscriptions (
 );
 CREATE INDEX IF NOT EXISTS push_subscriptions_farmer ON push_subscriptions (farmer_id);
 
+-- Idempotency keys for farmer requests captured while the phone was offline.
+CREATE TABLE IF NOT EXISTS offline_request_sync (
+    farmer_id INTEGER NOT NULL,
+    client_request_id TEXT NOT NULL,
+    request_id BIGINT,
+    created_at DOUBLE PRECISION NOT NULL,
+    PRIMARY KEY (farmer_id, client_request_id)
+);
+
+-- Offline requests that need operator attention after a stale-plan or validation conflict.
+CREATE TABLE IF NOT EXISTS offline_request_conflicts (
+    id BIGSERIAL PRIMARY KEY,
+    farmer_id INTEGER NOT NULL,
+    client_request_id TEXT NOT NULL,
+    submitted_at DOUBLE PRECISION NOT NULL,
+    structured TEXT NOT NULL,
+    reason TEXT NOT NULL,
+    created_at DOUBLE PRECISION NOT NULL,
+    status TEXT NOT NULL DEFAULT 'open',
+    UNIQUE (farmer_id, client_request_id)
+);
+
 -- WhatsApp Cloud API webhook status events (sent, delivered, read, failed).
 CREATE TABLE IF NOT EXISTS whatsapp_delivery_statuses (
     id BIGSERIAL PRIMARY KEY,
@@ -297,4 +319,6 @@ def get_conn():
 def init_db():
     with get_conn() as conn:
         conn.execute(SCHEMA)
+        # Upgrade installations created before offline request IDs became transaction reservations.
+        conn.execute("ALTER TABLE offline_request_sync ALTER COLUMN request_id DROP NOT NULL")
         conn.commit()

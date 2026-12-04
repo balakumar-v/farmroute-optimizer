@@ -301,16 +301,35 @@ def farmer_prices(markets, quotes):
 
 def _compute_plan_impl(road_circuity: Optional[float] = None, road_distances: bool = True, mode: str = "returns",
                        max_value_sacrifice: float = 0.10, farmer_overrides: Optional[dict] = None,
-                       split_rule: str = "kg", temp_c: Optional[float] = None):
+                       split_rule: str = "kg", temp_c: Optional[float] = None,
+                       extra_vehicle: Optional[dict] = None, persist: bool = True,
+                       input_snapshot: Optional[dict] = None):
     """`farmer_overrides` ({farmer_id: {column: value}}) plans as if those farmer values were already saved, without
     writing them: used to preview and apply farmer change requests. The farmers table is not touched here.
     `temp_c` pins the (simulated DHT22) room temperature instead of drawing a new reading: previews reuse the published
     plan's temperature so they differ from it only by the farmer change, not by temperature noise."""
-    with get_conn() as conn:
-        farmer_rows = conn.execute("SELECT * FROM farmers ORDER BY id").fetchall()
-        vehicle_rows = conn.execute("SELECT * FROM vehicles ORDER BY id").fetchall()
-        market_rows = conn.execute("SELECT * FROM markets ORDER BY id").fetchall()
+    if input_snapshot is not None:
+        saved_quotes = {int(k): float(v) for k, v in (input_snapshot.get("trader_quotes") or {}).items()}
+        farmer_rows = [dict(r, active=True, trader_quote_per_kg=saved_quotes.get(int(r["id"])))
+                       for r in input_snapshot.get("farmers", [])]
+        vehicle_rows = [dict(r) for r in input_snapshot.get("fleet", [])]
+        market_rows = [{**dict(r), "price": json.dumps(r.get("price", {})),
+                        "capacity_kg": json.dumps(r.get("capacity_kg", {}))}
+                       for r in input_snapshot.get("markets", [])]
+    else:
+        with get_conn() as conn:
+            farmer_rows = conn.execute("SELECT * FROM farmers ORDER BY id").fetchall()
+            vehicle_rows = conn.execute("SELECT * FROM vehicles ORDER BY id").fetchall()
+            market_rows = conn.execute("SELECT * FROM markets ORDER BY id").fetchall()
 
+    if extra_vehicle:
+        # Scenario-only virtual vehicle: it exists only in this in-memory optimizer run.
+        next_id = max((int(r["id"]) for r in vehicle_rows), default=0) + 1
+        vehicle_rows = list(vehicle_rows) + [{
+            "id": next_id, "type_name": extra_vehicle["type_name"],
+            "capacity_kg": float(extra_vehicle["capacity_kg"]), "refrigerated": 1,
+            "fixed_cost": float(extra_vehicle["fixed_cost"]), "per_km_cost": float(extra_vehicle["per_km_cost"]),
+        }]
     if farmer_overrides:
         farmer_rows = [{**r, **farmer_overrides.get(r["id"], {})} for r in farmer_rows]
     # a farmer who cancelled (active = false) keeps their row but is not planned; rejoining flips it back
@@ -363,7 +382,7 @@ def _compute_plan_impl(road_circuity: Optional[float] = None, road_distances: bo
     from logistics_lib_v2 import road_circuity as _rc, use_road_matrix
     with (use_road_matrix(matrix) if matrix is not None else _rc(model["k"])):
         return _run_plan(farmers, fleet_template, markets, model, mode, max_value_sacrifice, split_rule, quotes,
-                         temp_c=temp_c)
+                         temp_c=temp_c, persist=persist)
 
 
 def _latest_real_reading():
@@ -388,7 +407,7 @@ def _latest_real_reading():
 
 
 def _run_plan(farmers, fleet_template, markets, model, mode="returns", max_value_sacrifice=0.10, split_rule="kg",
-              quotes=None, temp_c=None):
+              quotes=None, temp_c=None, persist=True):
     """Takes one DHT22 room-temperature reading per plan and plans with it: unrefrigerated vehicles spoil faster when
     it is warm (logistics_lib_v2.ambient_spoil_factor). The value is the latest fresh reading the ESP32 posted under
     pool id "room" (see _latest_real_reading); with no recent real reading it falls back to the simulated feed."""
@@ -400,10 +419,10 @@ def _run_plan(farmers, fleet_template, markets, model, mode="returns", max_value
         reading = {"temp_c": float(temp_c), "previous_temp_c": None, "sensor": temperature_sim.SENSOR, "simulated": True}
     with use_ambient_temp(reading["temp_c"]):
         return _run_plan_at_temp(farmers, fleet_template, markets, model, mode, max_value_sacrifice, split_rule, quotes,
-                                 reading)
+                                 reading, persist=persist)
 
 
-def _run_plan_at_temp(farmers, fleet_template, markets, model, mode, max_value_sacrifice, split_rule, quotes, reading):
+def _run_plan_at_temp(farmers, fleet_template, markets, model, mode, max_value_sacrifice, split_rule, quotes, reading, persist=True):
     # Imported lazily here (not at module load) so a problem with
     # algorithms_v2.py or one of its dependencies (numpy/scipy -- see
     # requirements.txt) only breaks this one endpoint, not the whole API.
@@ -544,6 +563,9 @@ def _run_plan_at_temp(farmers, fleet_template, markets, model, mode, max_value_s
         **({"trader_quotes": {str(k): v for k, v in quotes.items()}} if quotes else {}),
     }
 
+    if not persist:
+        return {"distance_model": model, **result_payload, "realistic_baselines": realistic_baselines}
+
     created_at = datetime.datetime.utcnow().isoformat()
     with get_conn() as conn:
         cur = conn.execute(
@@ -567,6 +589,219 @@ def _run_plan_at_temp(farmers, fleet_template, markets, model, mode, max_value_s
 
     return {"id": plan_id, "created_at": created_at, "distance_model": model, **result_payload,
             "realistic_baselines": realistic_baselines}
+
+
+@app.post("/copilot/chat")
+def logistics_copilot(body: dict):
+    """Read-only logistics copilot. All data access and scenario computation stay server-side."""
+    question = str(body.get("message", "")).strip()[:500]
+    if not question:
+        raise HTTPException(422, "Enter a question.")
+    q = question.lower()
+    allowed = {"get_plan_summary", "get_sensor_incidents", "get_farmer_status",
+               "compare_plans", "get_payout_details", "simulate_reefer_vehicle"}
+    selected_tool = None
+    farmer_id = None
+    if any(k in q for k in ("refrigerated vehicle", "reefer", "what if", "add another vehicle", "scenario")):
+        selected_tool = "simulate_reefer_vehicle"
+    elif any(k in q for k in ("not assigned", "unassigned", "no vehicle", "capacity constraint")):
+        selected_tool = "get_plan_summary"
+    elif chat_llm.is_configured():
+        try:
+            response = chat_llm._post({
+                "model": os.environ["OPENROUTER_MODEL"], "temperature": 0, "max_tokens": 120,
+                "response_format": {"type": "json_object"},
+                "messages": [
+                    {"role": "system", "content": "Choose exactly one read-only tool. Return JSON only: "
+                     "{\"tool\":\"get_plan_summary|get_sensor_incidents|get_farmer_status|compare_plans|get_payout_details|simulate_reefer_vehicle\","
+                     "\"farmer_id\":integer_or_null}. Never propose or perform operational changes."},
+                    {"role": "user", "content": question},
+                ],
+            })
+            parsed = json.loads(response["choices"][0]["message"].get("content", "{}"))
+            if parsed.get("tool") in allowed:
+                selected_tool = parsed["tool"]
+            farmer_id = parsed.get("farmer_id")
+        except Exception:
+            selected_tool = None
+
+    if selected_tool is None:
+        if any(k in q for k in ("sensor", "temperature", "alert", "incident", "cold chain", "vehicle 2")):
+            selected_tool = "get_sensor_incidents"
+        elif any(k in q for k in ("compare", "alternative", "previous plan", "difference", "diff")):
+            selected_tool = "compare_plans"
+        elif any(k in q for k in ("payout", "payment", "earning")):
+            selected_tool = "get_payout_details"
+        elif any(k in q for k in ("not assigned", "unassigned", "no vehicle", "capacity constraint")):
+            selected_tool = "get_plan_summary"
+        elif re.search(r"\bfarmers?\s*#?\s*\d+\b", q):
+            selected_tool = "get_farmer_status"
+        else:
+            selected_tool = "get_plan_summary"
+
+    try:
+        with get_conn() as conn:
+            latest = conn.execute(
+                "SELECT id, created_at, input_snapshot, result_integrated_logistics_optimization, result_realistic_baselines "
+                "FROM plan_runs ORDER BY id DESC LIMIT 1"
+            ).fetchone()
+
+        if selected_tool == "get_sensor_incidents":
+            with get_conn() as conn:
+                plan_id = _watched_plan_id(conn)
+                coldchain.scan(conn, plan_id, get_plan)
+                conn.commit()
+                incidents = coldchain.list_incidents(conn, "active", plan_id)
+            critical = [x for x in incidents if x.get("severity") == "critical"]
+            lines = [f"Vehicle {x.get('vehicle_id')} has an active {x.get('severity')} {x.get('kind')} incident: "
+                     f"{(x.get('details') or {}).get('explanation') or x.get('kind')}." for x in incidents]
+            answer = " ".join(lines) if lines else "There are no active cold-chain incidents on the published plan."
+            result = {"tool": selected_tool, "incidents": incidents, "active_count": len(incidents),
+                      "critical_count": len(critical)}
+
+        elif selected_tool == "get_farmer_status":
+            match = re.search(r"farmers?\s*#?\s*(\d+)", q) or re.search(r"\b(\d{1,8})\b", q)
+            fid = int(farmer_id or (match.group(1) if match else 0))
+            with get_conn() as conn:
+                row = conn.execute("SELECT id, crop, qty_kg, ready_hr, deadline_hr, needs_refrigeration FROM farmers WHERE id = %s", (fid,)).fetchone()
+            allocation = None
+            if latest:
+                payload = json.loads(latest["result_integrated_logistics_optimization"] or "{}")
+                for pool in payload.get("pools", []):
+                    if fid in (pool.get("farmer_ids") or []) and pool.get("vehicle_id") is not None:
+                        allocation = {"plan_id": latest["id"], "vehicle_id": pool.get("vehicle_id"),
+                                      "pool_id": pool.get("pool_id"), "total_qty_kg": pool.get("total_qty_kg")}
+                        break
+            if not row:
+                answer = f"Farmer {fid} was not found in the current farmer records."
+            elif allocation:
+                answer = (f"Farmer {fid} ({row['crop']}, {row['qty_kg']:g} kg) is assigned to vehicle "
+                          f"{allocation['vehicle_id']} in plan {allocation['plan_id']}.")
+            else:
+                reasons = []
+                if latest:
+                    payload = json.loads(latest["result_integrated_logistics_optimization"] or "{}")
+                    for pool in payload.get("pools", []):
+                        if fid in (pool.get("farmer_ids") or []) and pool.get("vehicle_id") is None and pool.get("no_truck_reason"):
+                            reasons.append(str(pool["no_truck_reason"]))
+                reason = reasons[0] if reasons else "The saved plan has no vehicle allocation recorded for this farmer; inspect capacity, timing and refrigeration constraints."
+                answer = f"Farmer {fid} is not assigned a vehicle. Recorded reason: {reason}"
+            result = {"tool": selected_tool, "farmer": dict(row) if row else None, "allocation": allocation,
+                      "unassigned_reason": None if allocation else (reason if row else None)}
+
+        elif selected_tool == "compare_plans":
+            with get_conn() as conn:
+                rows = conn.execute("SELECT id, created_at, input_snapshot, result_integrated_logistics_optimization "
+                                    "FROM plan_runs ORDER BY id DESC LIMIT 2").fetchall()
+            plans = []
+            for r in reversed(rows):
+                snap = json.loads(r["input_snapshot"] or "{}")
+                payload = json.loads(r["result_integrated_logistics_optimization"] or "{}")
+                summary = payload.get("summary", {})
+                plans.append({"plan_id": r["id"], "created_at": r["created_at"], "summary": summary,
+                              "farmers": len(snap.get("farmers", [])), "vehicles": len(snap.get("fleet", []))})
+            if len(plans) < 2:
+                answer = "Only one saved plan is available, so there is not yet a second plan to compare."
+                diff = {}
+            else:
+                a, b = plans[0]["summary"], plans[1]["summary"]
+                keys = sorted(set(a) | set(b))
+                diff = {k: {"older": a.get(k), "newer": b.get(k),
+                            "change": (b.get(k) - a.get(k)) if isinstance(a.get(k), (int, float)) and isinstance(b.get(k), (int, float)) else None}
+                        for k in keys if a.get(k) != b.get(k)}
+                answer = f"Compared plan {plans[0]['plan_id']} with plan {plans[1]['plan_id']}. "
+                answer += ("The saved summary metrics differ in " + ", ".join(diff.keys()) + "."
+                           if diff else "Their saved summary metrics are identical.")
+            result = {"tool": selected_tool, "plans": plans, "diff": diff}
+
+        elif selected_tool == "get_payout_details":
+            if latest:
+                statements = advisor.payout_statements(get_plan(latest["id"]))
+                payouts = statements if isinstance(statements, list) else statements.get("statements", [])
+                total = sum(float(x.get("farmer_receives", x.get("payout", 0)) or 0) for x in payouts if isinstance(x, dict))
+                answer = f"Retrieved {len(payouts)} payout estimates for plan {latest['id']}."
+                result = {"tool": selected_tool, "plan_id": latest["id"], "payouts": payouts, "estimated_total": total}
+            else:
+                answer = "No saved plan is available, so payout estimates cannot be retrieved."
+                result = {"tool": selected_tool, "payouts": []}
+
+        elif selected_tool == "simulate_reefer_vehicle":
+            if not latest:
+                answer = "There is no saved plan to use as the scenario baseline."
+                result = {"tool": selected_tool, "scenario_available": False}
+            else:
+                snapshot = json.loads(latest["input_snapshot"] or "{}")
+                meta = (json.loads(latest["result_realistic_baselines"] or "{}").get("ilo_meta") or {})
+                model = snapshot.get("distance_model") or {}
+                temp = ((json.loads(latest["result_realistic_baselines"] or "{}").get("temperature") or {}).get("temp_c"))
+                scenario = _compute_plan_impl(
+                    road_circuity=model.get("k") if model.get("type") == "circuity" else None,
+                    road_distances=model.get("type") != "circuity",
+                    mode=meta.get("mode", "returns") if meta.get("mode") in ("returns", "spoilage") else "returns",
+                    temp_c=temp,
+                    extra_vehicle={"type_name": "reefer_van", "capacity_kg": 1000, "fixed_cost": 1300, "per_km_cost": 21},
+                    persist=False,
+                    input_snapshot=snapshot,
+                )
+                base_summary = json.loads(latest["result_integrated_logistics_optimization"] or "{}").get("summary", {})
+                scenario_summary = (scenario.get("integrated_logistics_optimization") or {}).get("summary", {})
+                metric_diff = {}
+                for key in sorted(set(base_summary) | set(scenario_summary)):
+                    before, after = base_summary.get(key), scenario_summary.get(key)
+                    if isinstance(before, (int, float)) and isinstance(after, (int, float)):
+                        metric_diff[key] = {"baseline": before, "scenario": after, "change": round(after - before, 3)}
+                answer = ("Ran the existing optimizer against the exact saved plan inputs with one virtual 1,000 kg refrigerated van. "
+                          "This is a read-only simulation; no vehicle, farmer record or plan was saved. "
+                          f"Changed numeric summary metrics: {metric_diff if metric_diff else 'No numeric summary differences were exposed by the planner.'}")
+                result = {"tool": selected_tool, "baseline_plan_id": latest["id"], "virtual_vehicle": "reefer_van (1,000 kg)",
+                          "baseline_summary": base_summary, "scenario_summary": scenario_summary,
+                          "metric_diff": metric_diff, "simulation_saved": False}
+        else:
+            if not latest:
+                answer = "No logistics plan has been computed yet."
+                result = {"tool": selected_tool, "summary": {}, "unassigned_farmers": []}
+            else:
+                payload = json.loads(latest["result_integrated_logistics_optimization"] or "{}")
+                snapshot = json.loads(latest["input_snapshot"] or "{}")
+                pools = payload.get("pools", [])
+                assigned = {int(fid) for pool in pools if pool.get("vehicle_id") is not None
+                            for fid in (pool.get("farmer_ids") or [])}
+                farmer_rows = snapshot.get("farmers", [])
+                unassigned = [f for f in farmer_rows if int(f.get("id", -1)) not in assigned]
+                reason_by_farmer = {}
+                for pool in pools:
+                    if pool.get("vehicle_id") is None and pool.get("no_truck_reason"):
+                        for fid in pool.get("farmer_ids") or []:
+                            reason_by_farmer[int(fid)] = str(pool["no_truck_reason"])
+                details = [{"farmer_id": f.get("id"),
+                            "reason": reason_by_farmer.get(int(f.get("id", -1)),
+                                "The saved planner output did not include a specific reason for this farmer.")}
+                           for f in unassigned]
+                summary = payload.get("summary", {})
+                answer = (f"Plan {latest['id']} contains {len(farmer_rows)} farmers and {len(snapshot.get('fleet', []))} vehicles. "
+                          f"{len(assigned)} farmers are assigned and {len(unassigned)} are not assigned. ")
+                if details:
+                    counts = {}
+                    for item in details:
+                        reason = item["reason"]
+                        counts[reason] = counts.get(reason, 0) + 1
+                    common = sorted(counts.items(), key=lambda x: (-x[1], x[0]))[:3]
+                    answer += " Recorded reasons: " + "; ".join(
+                        f"{reason} ({count} farmer(s))" for reason, count in common
+                    ) + "."
+                    if any("did not include a specific reason" in item["reason"] for item in details):
+                        answer += " For those without a recorded reason, review their time window, vehicle capacity and refrigeration requirement."
+                else:
+                    answer += "All farmers in the saved input have a vehicle assignment."
+                result = {"tool": selected_tool, "plan_id": latest["id"], "summary": summary,
+                          "assigned_count": len(assigned), "unassigned_count": len(unassigned),
+                          "unassigned_farmers": details}
+        return {"answer": answer, "tool": result, "tool_result": result, "read_only": True}
+    except HTTPException:
+        raise
+    except Exception as exc:
+        logging.getLogger("farmroute.copilot").exception("logistics copilot tool failed")
+        raise HTTPException(503, "The requested logistics information is temporarily unavailable.") from exc
 
 
 @app.get("/plan/{plan_id}")
@@ -1076,6 +1311,113 @@ def farmer_chat(body: ChatIn, farmer_id: int = Depends(auth.current_farmer)):
             "summary": change_requests.summary(current, proposed)}
 
 
+@app.post("/farmer/offline-requests")
+def sync_offline_farmer_request(body: dict, farmer_id: int = Depends(auth.current_farmer)):
+    """Atomically claim an idempotency key, create and confirm the request, and persist its ID.
+    The whole operation is one database transaction, so concurrent syncs cannot create duplicates."""
+    client_id = str(body.get("client_request_id", "")).strip()
+    if not client_id or len(client_id) > 120:
+        raise HTTPException(422, "A valid client_request_id is required.")
+    try:
+        submitted_at = float(body.get("submitted_at"))
+        if not (time.time() - 31 * 86400 <= submitted_at <= time.time() + 300):
+            raise ValueError()
+        structured = body.get("structured")
+        chat_body = ChatIn.model_validate({"structured": structured})
+    except Exception as exc:
+        raise HTTPException(422, "The offline request or its submission timestamp is invalid.") from exc
+
+    conflict_reason = None
+    try:
+        with get_conn() as conn:
+            # Reserve the key inside the same transaction as request creation. A concurrent insert blocks
+            # on the unique key until this transaction commits or rolls back.
+            claimed = conn.execute(
+                "INSERT INTO offline_request_sync (farmer_id, client_request_id, request_id, created_at) "
+                "VALUES (%s, %s, NULL, %s) ON CONFLICT (farmer_id, client_request_id) DO NOTHING RETURNING client_request_id",
+                (farmer_id, client_id, submitted_at),
+            ).fetchone()
+            if not claimed:
+                saved = conn.execute(
+                    "SELECT request_id FROM offline_request_sync WHERE farmer_id = %s AND client_request_id = %s",
+                    (farmer_id, client_id),
+                ).fetchone()
+                if saved and saved["request_id"] is not None:
+                    return {"status": "synced", "request_id": saved["request_id"], "duplicate": True}
+                raise HTTPException(503, "This request is still synchronizing. Please retry shortly.")
+
+            if not change_requests.window_open(conn):
+                raise change_requests.RequestConflict("Changes are closed right now. Please call your FPO.", "closed")
+            if change_requests.published_plan_id(conn) is None:
+                raise change_requests.RequestConflict("No plan has been published yet.", "no_plan")
+
+            submitted_dt = datetime.datetime.fromtimestamp(submitted_at, datetime.timezone.utc)
+            current = change_requests.with_card(
+                change_requests.fetch_current(conn, farmer_id),
+                change_requests.published_card(conn, farmer_id),
+            )
+            if current is None:
+                raise change_requests.RequestConflict("You are not part of the current plan.", "not_in_plan")
+            clock = change_requests.get_clock(conn, submitted_dt)
+            proposed = change_requests.resolve(chat_body.structured, current, clock)
+            request_id = change_requests.create_draft(
+                conn, farmer_id, "[offline form]", chat_body.structured, current, proposed
+            )
+            change_requests.confirm(conn, farmer_id, request_id)
+            conn.execute(
+                "UPDATE offline_request_sync SET request_id = %s WHERE farmer_id = %s AND client_request_id = %s",
+                (request_id, farmer_id, client_id),
+            )
+            conn.commit()
+            return {"status": "synced", "request_id": request_id, "duplicate": False}
+    except change_requests.RequestConflict as exc:
+        conflict_reason = str(exc)
+    except change_requests.ChangeError as exc:
+        conflict_reason = str(exc)
+    except HTTPException:
+        raise
+    except Exception:
+        logging.getLogger("farmroute.offline").exception("offline request sync failed")
+        raise HTTPException(503, "The request could not be synchronized. It remains saved on this phone.")
+
+    # Persist an operator-visible conflict separately after rolling back the request transaction.
+    with get_conn() as conn:
+        conn.execute(
+            "INSERT INTO offline_request_conflicts (farmer_id, client_request_id, submitted_at, structured, reason, created_at) "
+            "VALUES (%s, %s, %s, %s, %s, %s) ON CONFLICT (farmer_id, client_request_id) DO NOTHING",
+            (farmer_id, client_id, submitted_at, json.dumps(structured), conflict_reason, time.time()),
+        )
+        conn.commit()
+    raise HTTPException(409, conflict_reason or "The request needs FPO review.")
+
+
+@app.get("/offline-request-conflicts")
+def admin_offline_request_conflicts(status: str = "open"):
+    """Operator queue for offline submissions that could not be safely reconciled."""
+    if status not in ("open", "all"):
+        raise HTTPException(400, "status must be open or all.")
+    with get_conn() as conn:
+        rows = conn.execute(
+            "SELECT id, farmer_id, client_request_id, submitted_at, structured, reason, created_at, status "
+            "FROM offline_request_conflicts WHERE (%s = 'all' OR status = 'open') ORDER BY created_at DESC LIMIT 200",
+            (status,),
+        ).fetchall()
+    return {"conflicts": [{**dict(r), "structured": json.loads(r["structured"])} for r in rows]}
+
+
+@app.post("/offline-request-conflicts/{conflict_id}/reviewed")
+def admin_mark_offline_conflict_reviewed(conflict_id: int):
+    with get_conn() as conn:
+        row = conn.execute(
+            "UPDATE offline_request_conflicts SET status = 'reviewed' WHERE id = %s AND status = 'open' RETURNING id",
+            (conflict_id,),
+        ).fetchone()
+        if not row:
+            raise HTTPException(404, "No open offline conflict with that ID.")
+        conn.commit()
+    return {"id": conflict_id, "status": "reviewed"}
+
+
 @app.post("/farmer/requests/{request_id}/confirm")
 def farmer_confirm_request(request_id: int, farmer_id: int = Depends(auth.current_farmer)):
     with get_conn() as conn:
@@ -1563,7 +1905,8 @@ def reset_data():
     tables = ("sensor_readings", "plan_runs", "farmers", "vehicles", "markets",
               "farmer_credentials", "published_plan", "farmer_phones", "phone_otps", "notification_log", "push_subscriptions",
               "change_requests", "change_window", "chat_context", "farmer_consent_log",
-              "cold_chain_incidents", "cold_chain_incident_events")
+              "cold_chain_incidents", "cold_chain_incident_events", "offline_request_sync",
+              "offline_request_conflicts")
     with get_conn() as conn:
         cleared = {}
         for table in tables:

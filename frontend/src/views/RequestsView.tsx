@@ -6,6 +6,44 @@ import type { ChangeList, ChangePreview, ChangeReason, ChangeStatus } from "../l
 import { clashingPairs, lineText, previewRows, rawText, reasonLabel, REASONS, rupees, sameIds, STATUS_FILTERS, whenText } from "../lib/changeRequests";
 import { useApp } from "../state/store";
 
+
+function OfflineConflictQueue({ apiBase }: { apiBase: string }) {
+  const [items, setItems] = useState<Array<{ id: number; farmer_id: number; submitted_at: number; reason: string; structured: unknown }>>([]);
+  const [error, setError] = useState("");
+  const load = useCallback(async () => {
+    try {
+      const headers = new Headers();
+      const token = localStorage.getItem("farmroute.adminToken");
+      if (token) headers.set("Authorization", `Bearer ${token}`);
+      const response = await fetch(`${apiBase}/offline-request-conflicts`, { headers });
+      if (!response.ok) throw new Error(response.status === 401 ? "Admin authentication is required." : `Could not load offline conflicts (${response.status}).`);
+      const data = await response.json(); setItems(data.conflicts || []); setError("");
+    } catch (e) { setError(e instanceof Error ? e.message : String(e)); }
+  }, [apiBase]);
+  useEffect(() => { void load(); }, [load]);
+  const markReviewed = async (id: number) => {
+    const headers = new Headers({ "Content-Type": "application/json" });
+    const token = localStorage.getItem("farmroute.adminToken");
+    if (token) headers.set("Authorization", `Bearer ${token}`);
+    const response = await fetch(`${apiBase}/offline-request-conflicts/${id}/reviewed`, { method: "POST", headers });
+    if (!response.ok) { setError(`Could not mark conflict ${id} as reviewed.`); return; }
+    await load();
+  };
+  return <section className="sec" style={{ marginTop: 18 }}>
+    <div className="sec-head"><h2>Offline requests needing review</h2><button className="btn btn-secondary" type="button" onClick={() => void load()}>Refresh</button></div>
+    <p className="hint">These offline submissions could not be reconciled safely. Review the reason and submitted structured details with the farmer before creating a replacement request.</p>
+    {error && <div className="note warn" role="alert">{error}</div>}
+    {!error && items.length === 0 && <p className="hint">No offline conflicts are waiting for review.</p>}
+    {items.map((item) => <article className="note warn" key={item.id} style={{ display: "block", marginTop: 10 }}>
+      <strong>Farmer {item.farmer_id} · Conflict #{item.id}</strong>
+      <p>{item.reason}</p>
+      <p className="hint">Submitted: {new Date(item.submitted_at * 1000).toLocaleString()}</p>
+      <pre style={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>{JSON.stringify(item.structured, null, 2)}</pre>
+      <button className="btn btn-secondary" type="button" onClick={() => void markReviewed(item.id)}>Mark reviewed</button>
+    </article>)}
+  </section>;
+}
+
 /** Farmers ask (in the farmer app) for a different quantity or time, or to leave the plan; nothing changes until you approve here. */
 export function RequestsView() {
   const { state, actions } = useApp();
@@ -97,6 +135,8 @@ export function RequestsView() {
           </div>
         )}
         {list && <p className="hint">This is how a farmer's "tomorrow 6 AM" becomes an hour: today is {list.today}, so tomorrow is {Math.round((Date.parse(list.today) - Date.parse(list.plan_day)) / 864e5) + 1} day(s) after hour 0. A time with no day means the plan day.</p>}
+
+        <OfflineConflictQueue apiBase={state.apiBase} />
 
         <AssistPanel onSent={() => void refresh()} />
 

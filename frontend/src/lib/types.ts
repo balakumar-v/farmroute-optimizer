@@ -170,4 +170,4 @@ export interface SensorReading {
 }
 
 export type ConnState = "unknown" | "ok" | "bad";
-export type ViewName = "start" | "entry" | "dash" | "access" | "requests" | "cold" | "compare" | "map";
+export type ViewName = "start" | "entry" | "dash" | "access" | "requests" | "copilot" | "cold" | "compare" | "map";
