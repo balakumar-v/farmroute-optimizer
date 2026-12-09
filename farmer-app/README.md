@@ -31,3 +31,7 @@ Chrome on Android needs HTTPS, `manifest.json`, icons and a working service work
 
 ## Read aloud
 Uses the phone's own text-to-speech. Telugu, Hindi and Tamil need that voice installed (Android: Settings > System > Languages > Text-to-speech output). If it is missing the app says so instead of staying silent.
+
+## Lot passport
+
+On a hauled card, **Lot passport** opens a QR (drawn in the browser by `qr.js`, no network needed to draw it) for `GET /farmer/me/passport`. Scanning it opens the backend's public `/passport/verify` page. Needs the backend's `FARMROUTE_SECRET`. The passport is fetched fresh each time and is not saved on the phone. See the main README, "Lot passport".

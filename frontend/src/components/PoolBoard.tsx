@@ -3,8 +3,16 @@ import { buildBoard, groupNotHauled, type BoardTruck } from "../lib/poolBoard";
 import { fmt, inr } from "../lib/format";
 import type { Pool } from "../lib/types";
 import { useApp } from "../state/store";
+import { usePlanExplanation, whyNotHauled } from "../lib/usePlanExplanation";
+import { groupByReason } from "../lib/reasons";
 
 const NH_LABEL = { farmgate: "Sold at the farm gate", withheld: "Withheld: unprofitable", notruck: "Got no truck" } as const;
+/** Shown for every group straight away, and replaced by each farmer's own reason once the plan's explanation loads. */
+const NH_WHY = {
+  farmgate: "Hauling would not pay these farmers more than selling at the doorstep, so the plan leaves their produce at the farm gate.",
+  withheld: "The trip would have lost money, so the plan did not send it.",
+  notruck: "No vehicle could take this load. The plan does not invent one: add a suitable vehicle or contact the farmer.",
+} as const;
 
 function VehicleCard({ t, selected, onSelect }: { t: BoardTruck; selected: boolean; onSelect: (k: string) => void }) {
   const pct = t.peakLoadPct;
@@ -68,8 +76,10 @@ function VehicleDetail({ t, onClose }: { t: BoardTruck; onClose: () => void }) {
 }
 
 /** The vehicles a plan uses, as large cards. Click one to see every farmer pooled on it and what they bring. */
-export function PoolBoard({ pools }: { pools: Pool[] }) {
+export function PoolBoard({ pools, planId }: { pools: Pool[]; planId?: number }) {
   const { state } = useApp();
+  const { data: explained } = usePlanExplanation(planId ?? -1);
+  const why = useMemo(() => new Map((explained?.farmers ?? []).map((f) => [f.farmer_id, whyNotHauled(f)] as const)), [explained]);
   const board = useMemo(() => buildBoard(pools, state.farmers, state.vehicles), [pools, state.farmers, state.vehicles]);
   const groups = useMemo(() => groupNotHauled(board.notHauled), [board]);
   const [sel, setSel] = useState<string | null>(null);
@@ -102,8 +112,11 @@ export function PoolBoard({ pools }: { pools: Pool[] }) {
           {groups.map((g) => (
             <div className="nh-group" key={g.key}>
               <h4><span className={"tag " + (g.kind === "notruck" ? "bad" : "warn")}>{NH_LABEL[g.kind]}</span><span className="pb-muted">{g.poolNumbers.length === 1 ? `pool ${g.poolNumbers[0]}` : `${g.poolNumbers.length} pools`} · {fmt(g.qtyKg, 0)} kg</span></h4>
-              {g.reason && <p>{g.reason}</p>}
-              <ul className="nh-list">{g.farmers.map((f) => <li key={f.id}><b>#{f.id}</b> {f.crop} · {fmt(f.qty, 0)} kg</li>)}</ul>
+              <p>{g.reason || NH_WHY[g.kind]}</p>
+              <ul className="nh-why">{groupByReason(g.farmers.map((f) => ({ ...f, why: why.get(f.id) }))).map((r) => (
+                <li key={r.why + r.ids}><b>{r.ids}</b> <span className="pb-muted">{r.crops} · {fmt(r.kg, 0)} kg</span>
+                  {r.why && r.why !== g.reason && <span className="nh-reason">{r.why}</span>}</li>
+              ))}</ul>
             </div>
           ))}
         </details>

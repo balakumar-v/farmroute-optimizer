@@ -37,7 +37,7 @@ const char* WIFI_SSID  = "YOUR_WIFI_NAME";        // must be a 2.4 GHz network
 const char* WIFI_PASS  = "YOUR_WIFI_PASSWORD";
 const char* API_HOST   = "192.168.1.50";          // the laptop's LAN IP running the backend, NOT localhost
 const int   API_PORT   = 8000;
-const char* ADMIN_TOKEN = "";                     // same value as the backend's ADMIN_TOKEN; leave "" if it is not set
+const char* SENSOR_KEY = "";                      // this device's own key: the backend's SENSOR_KEYS entry for DEFAULT_POOL_ID. NOT the admin token. Leave "" only on an open dev backend
 const char* DEFAULT_POOL_ID = "room";
 const float TEMP_OFFSET_C  = 0.0f;                // calibration offset (ice-water test)
 const float HUM_OFFSET_PCT = 0.0f;
@@ -83,7 +83,7 @@ bool postReading(float t, float h) {
   http.setTimeout(5000);
   http.begin(url);
   http.addHeader("Content-Type", "application/json");
-  if (strlen(ADMIN_TOKEN) > 0) http.addHeader("Authorization", String("Bearer ") + ADMIN_TOKEN);
+  if (strlen(SENSOR_KEY) > 0) http.addHeader("Authorization", String("Bearer ") + SENSOR_KEY);
   int code = http.POST((uint8_t*)body, strlen(body));
   http.end();
   Serial.printf("POST %s -> HTTP %d\n", body, code);
@@ -100,7 +100,7 @@ void handleSerial() {
     Serial.printf("pool_id set to %s\n", poolId.c_str());
   } else if (line == "status") {
     Serial.printf("pool=%s api=%s:%d wifi=%d interval=%lu ms token=%s\n", poolId.c_str(), API_HOST, API_PORT,
-                  WiFi.status() == WL_CONNECTED, POST_INTERVAL_MS, strlen(ADMIN_TOKEN) ? "set" : "none");
+                  WiFi.status() == WL_CONNECTED, POST_INTERVAL_MS, strlen(SENSOR_KEY) ? "set" : "none");
   }
 }
 

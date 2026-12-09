@@ -3,6 +3,7 @@
 // /farmer/chat + /farmer/requests (asking the FPO for a change) routes only.
 const API = (window.FARMER_API || "").replace(/\/$/, ""), STALE_H = 24, $ = s => document.querySelector(s);
 const L = { en: {
+ ppB:"Lot passport (QR)",ppT:"Lot passport",ppN:"Show this QR at the mandi. Anyone can scan it to check that Farmroute planned this lot and that it has not been changed.",ppFail:"Could not load your passport. Try again when you are online.",
  fee:"Operator fee",low:"If mandi prices fall about 10% or costs rise, you may get as little as {v}.",eyeOn:"Show PIN",eyeOff:"Hide PIN",pnAdd:"Notify me when my plan changes",pnOn:"Notifications are on for this phone.",pnOff:"Turn off notifications",pnBlock:"Notifications are blocked. Allow them in your phone settings.",pnOk:"Done. We will notify you when your plan changes.",pnGone:"Notifications turned off.",pnFail:"Could not turn on notifications. Try again.",login:"Log in",
  id:"Farmer ID",pin:"PIN",help:"Use the farmer ID and PIN from your FPO.",wrong:"Wrong farmer ID or PIN.",comes:"The truck is coming at",takes:"It takes your {kg} kg of {crop} to Mandi {m}.",changed:"Something changed for you since the last plan.",recv:"You receive about",est:"Estimate",listen:"Listen to everything",offer:"Check a trader's offer",day:"Your day",
  s1:"{t} Truck comes to your farm",s1b:"Have your produce ready.",s2:"Sold at Mandi {m}",s2b:"You do not need to go.",map:"Open on the map",s3:"Payment: about {v}",s3b:"Paid by your FPO after the sale.",how:"How this is worked out",upd:"Updated {t}. Works offline.",offl:"No signal. This is your card from {t}.",old:"This card is more than a day old. Do not rely on it.",maybe:"The plan may have changed since then. Check again when you have signal.",
@@ -22,6 +23,7 @@ const L = { en: {
  offlineReview:"Review your request",offlineExplain:"Check the details before saving. It will be sent when the connection returns and still needs FPO approval.",offlineConfirm:"Save request on this phone",offlineCancel:"Change details",offlineQueued:"Saved on this phone. It will be sent when the internet connection returns.",offlineDuplicate:"This request is already in your offline queue.",offlineWaiting:"Waiting for internet",offlineSyncing:"Synchronizing",offlineSynced:"Sent to your FPO",offlineConflict:"Needs FPO review",offlineFailed:"Could not synchronize",offlineStatus:"Saved offline requests",offlineRetry:"Retry",
 },
 te: {
+ ppB:"లాట్ పాస్‌పోర్ట్ (QR)",ppT:"లాట్ పాస్‌పోర్ట్",ppN:"మండీలో ఈ QR చూపించండి. ఈ లాట్‌ను Farmroute ప్లాన్ చేసిందో లేదో, మార్పు జరగలేదో లేదో ఎవరైనా స్కాన్ చేసి చూడవచ్చు.",ppFail:"పాస్‌పోర్ట్ లోడ్ కాలేదు. ఇంటర్నెట్ ఉన్నప్పుడు మళ్లీ ప్రయత్నించండి.",
  fee:"ఆపరేటర్ రుసుము",low:"మండీ ధరలు సుమారు 10% తగ్గినా లేదా ఖర్చులు పెరిగినా, మీకు కనీసం {v} రావచ్చు.",eyeOn:"PIN చూపించు",eyeOff:"PIN దాచు",cMic:"టైప్ చేయకుండా మాట్లాడండి",cMicOn:"వింటున్నాను... ఇప్పుడు మాట్లాడండి. ఆపడానికి మళ్లీ నొక్కండి.",cMicNone:"నాకు ఏమీ వినిపించలేదు. మైక్రోఫోన్ నొక్కి మళ్లీ ప్రయత్నించండి.",cMicDenied:"మైక్రోఫోన్ బ్లాక్ అయింది. బ్రౌజర్ సెట్టింగ్స్ లో అనుమతించండి, లేదా టైప్ చేయండి.",cMicNet:"వాయిస్ కి ఇంటర్నెట్ కావాలి. దయచేసి టైప్ చేయండి.",cMicFail:"వాయిస్ పని చేయలేదు. దయచేసి టైప్ చేయండి.",pnAdd:"నా ప్లాన్ మారినప్పుడు నాకు తెలియజేయండి",pnOn:"ఈ ఫోన్‌లో నోటిఫికేషన్లు ఆన్‌లో ఉన్నాయి.",
  pnOff:"నోటిఫికేషన్లు ఆఫ్ చేయండి",pnBlock:"నోటిఫికేషన్లు బ్లాక్ అయ్యాయి. ఫోన్ సెట్టింగ్స్‌లో అనుమతించండి.",pnOk:"సరే. మీ ప్లాన్ మారినప్పుడు తెలియజేస్తాము.",pnGone:"నోటిఫికేషన్లు ఆఫ్ అయ్యాయి.",pnFail:"నోటిఫికేషన్లు ఆన్ చేయలేకపోయాము. మళ్లీ ప్రయత్నించండి.",login:"లాగిన్",id:"రైతు ID",pin:"PIN",help:"మీ FPO ఇచ్చిన రైతు ID, PIN వాడండి.",wrong:"రైతు ID లేదా PIN తప్పు.",comes:"ట్రక్కు వచ్చే సమయం",takes:"మీ {kg} కిలోల {crop}ను మండీ {m}కు తీసుకెళ్తుంది.",
  changed:"గత ప్లాన్ తర్వాత మీకు కొన్ని మార్పులు జరిగాయి.",recv:"మీకు వచ్చేది సుమారు",est:"అంచనా",listen:"అంతా వినండి",offer:"వ్యాపారి ఆఫర్ చూడండి",day:"మీ రోజు",s1:"{t} ట్రక్కు మీ పొలానికి వస్తుంది",s1b:"మీ పంటను సిద్ధంగా ఉంచండి.",s2:"మండీ {m}లో అమ్మకం",s2b:"మీరు వెళ్లాల్సిన అవసరం లేదు.",map:"మ్యాప్‌లో చూడండి",s3:"చెల్లింపు: సుమారు {v}",
@@ -41,6 +43,7 @@ te: {
  offlineReview:"మీ అభ్యర్థనను పరిశీలించండి",offlineExplain:"సేవ్ చేసే ముందు వివరాలను తనిఖీ చేయండి. ఇంటర్నెట్ వచ్చినప్పుడు పంపబడుతుంది; FPO ఆమోదం ఇంకా అవసరం.",offlineConfirm:"ఈ ఫోన్‌లో అభ్యర్థనను సేవ్ చేయండి",offlineCancel:"వివరాలను మార్చండి",offlineQueued:"ఈ ఫోన్‌లో సేవ్ అయింది. ఇంటర్నెట్ వచ్చినప్పుడు పంపబడుతుంది.",offlineDuplicate:"ఈ అభ్యర్థన ఇప్పటికే ఆఫ్‌లైన్ జాబితాలో ఉంది.",offlineWaiting:"ఇంటర్నెట్ కోసం వేచి ఉంది",offlineSyncing:"సమకాలీకరిస్తోంది",offlineSynced:"మీ FPOకి పంపబడింది",offlineConflict:"FPO పరిశీలన అవసరం",offlineFailed:"పంపడం సాధ్యం కాలేదు",offlineStatus:"ఆఫ్‌లైన్‌లో సేవ్ చేసిన అభ్యర్థనలు",offlineRetry:"మళ్లీ ప్రయత్నించండి",
 },
 hi: {
+ ppB:"लॉट पासपोर्ट (QR)",ppT:"लॉट पासपोर्ट",ppN:"मंडी में यह QR दिखाएँ। कोई भी इसे स्कैन करके जाँच सकता है कि यह लॉट Farmroute ने प्लान किया है और इसमें कोई बदलाव नहीं हुआ।",ppFail:"पासपोर्ट लोड नहीं हुआ। इंटरनेट होने पर फिर कोशिश करें।",
  fee:"ऑपरेटर शुल्क",low:"अगर मंडी भाव लगभग 10% गिरें या खर्च बढ़े, तो आपको कम से कम {v} मिल सकता है।",eyeOn:"PIN दिखाएं",eyeOff:"PIN छिपाएं",cMic:"टाइप करने की जगह बोलें",cMicOn:"सुन रहा हूँ... अब बोलें। रोकने के लिए फिर दबाएँ।",cMicNone:"मुझे कुछ सुनाई नहीं दिया। माइक्रोफ़ोन दबाकर फिर कोशिश करें।",cMicDenied:"माइक्रोफ़ोन बंद है। ब्राउज़र सेटिंग में अनुमति दें, या टाइप करें।",cMicNet:"आवाज़ के लिए इंटरनेट चाहिए। कृपया टाइप करें।",cMicFail:"आवाज़ काम नहीं की। कृपया टाइप करें।",pnAdd:"मेरा प्लान बदलने पर मुझे बताएं",pnOn:"इस फ़ोन पर नोटिफ़िकेशन चालू हैं।",
  pnOff:"नोटिफ़िकेशन बंद करें",pnBlock:"नोटिफ़िकेशन बंद हैं। फ़ोन सेटिंग में इजाज़त दें।",pnOk:"ठीक है। प्लान बदलने पर हम आपको बताएंगे।",pnGone:"नोटिफ़िकेशन बंद हो गए।",pnFail:"नोटिफ़िकेशन चालू नहीं हो सके। फिर कोशिश करें।",login:"लॉग इन",id:"किसान ID",pin:"PIN",help:"अपने FPO से मिला किसान ID और PIN डालें।",wrong:"किसान ID या PIN गलत है।",comes:"ट्रक आने का समय",takes:"यह आपके {kg} किलो {crop} को मंडी {m} ले जाएगा।",
  changed:"पिछले प्लान के बाद आपके लिए कुछ बदला है।",recv:"आपको लगभग मिलेंगे",est:"अनुमान",listen:"सब सुनें",offer:"व्यापारी का ऑफर जाँचें",day:"आपका दिन",s1:"{t} ट्रक आपके खेत पर आएगा",s1b:"अपनी उपज तैयार रखें।",s2:"मंडी {m} में बिक्री",s2b:"आपको जाने की ज़रूरत नहीं है।",map:"नक्शे पर खोलें",s3:"भुगतान: लगभग {v}",
@@ -60,6 +63,7 @@ hi: {
  offlineReview:"अपना अनुरोध जाँचें",offlineExplain:"सेव करने से पहले विवरण जाँचें। इंटरनेट लौटने पर भेजा जाएगा और FPO की मंज़ूरी फिर भी ज़रूरी होगी।",offlineConfirm:"इस फ़ोन पर अनुरोध सेव करें",offlineCancel:"विवरण बदलें",offlineQueued:"इस फ़ोन पर सेव हो गया। इंटरनेट लौटने पर भेजा जाएगा।",offlineDuplicate:"यह अनुरोध पहले से ऑफ़लाइन सूची में है।",offlineWaiting:"इंटरनेट की प्रतीक्षा",offlineSyncing:"सिंक हो रहा है",offlineSynced:"आपके FPO को भेज दिया गया",offlineConflict:"FPO की समीक्षा ज़रूरी",offlineFailed:"सिंक नहीं हो सका",offlineStatus:"ऑफ़लाइन सेव किए गए अनुरोध",offlineRetry:"फिर कोशिश करें",
 },
 ta: {
+ ppB:"லாட் பாஸ்போர்ட் (QR)",ppT:"லாட் பாஸ்போர்ட்",ppN:"மண்டியில் இந்த QR-ஐ காட்டுங்கள். இந்த லாட்டை Farmroute திட்டமிட்டதா, அதில் மாற்றம் இல்லையா என்பதை யாரும் ஸ்கேன் செய்து சரிபார்க்கலாம்.",ppFail:"பாஸ்போர்ட் ஏற்றப்படவில்லை. இணையம் இருக்கும்போது மீண்டும் முயலுங்கள்.",
  fee:"இயக்குநர் கட்டணம்",low:"மண்டி விலை சுமார் 10% குறைந்தாலோ செலவு கூடினாலோ, உங்களுக்கு குறைந்தது {v} கிடைக்கலாம்.",eyeOn:"PIN-ஐக் காட்டு",eyeOff:"PIN-ஐ மறை",cMic:"தட்டச்சு செய்யாமல் பேசுங்கள்",cMicOn:"கேட்கிறேன்... இப்போது பேசுங்கள். நிறுத்த மீண்டும் தட்டவும்.",cMicNone:"எனக்கு எதுவும் கேட்கவில்லை. மைக்ரோஃபோனைத் தட்டி மீண்டும் முயற்சிக்கவும்.",cMicDenied:"மைக்ரோஃபோன் தடுக்கப்பட்டுள்ளது. உலாவி அமைப்புகளில் அனுமதியுங்கள், அல்லது தட்டச்சு செய்யுங்கள்.",cMicNet:"குரலுக்கு இணையம் தேவை. தயவுசெய்து தட்டச்சு செய்யுங்கள்.",cMicFail:"குரல் வேலை செய்யவில்லை. தயவுசெய்து தட்டச்சு செய்யுங்கள்.",pnAdd:"என் திட்டம் மாறினால் எனக்குத் தெரிவிக்கவும்",pnOn:"இந்த ஃபோனில் அறிவிப்புகள் இயக்கத்தில் உள்ளன.",
  pnOff:"அறிவிப்புகளை நிறுத்து",pnBlock:"அறிவிப்புகள் தடுக்கப்பட்டுள்ளன. ஃபோன் அமைப்புகளில் அனுமதிக்கவும்.",pnOk:"சரி. உங்கள் திட்டம் மாறினால் தெரிவிப்போம்.",pnGone:"அறிவிப்புகள் நிறுத்தப்பட்டன.",pnFail:"அறிவிப்புகளை இயக்க முடியவில்லை. மீண்டும் முயற்சிக்கவும்.",login:"உள்நுழை",id:"விவசாயி ID",pin:"PIN",help:"உங்கள் FPO கொடுத்த விவசாயி ID மற்றும் PIN-ஐப் பயன்படுத்துங்கள்.",wrong:"விவசாயி ID அல்லது PIN தவறு.",comes:"லாரி வரும் நேரம்",takes:"இது உங்கள் {kg} கிலோ {crop}-ஐ மண்டி {m}-க்கு கொண்டு செல்லும்.",
  changed:"கடைசி திட்டத்திற்குப் பிறகு உங்களுக்கு சில மாற்றங்கள் நடந்துள்ளன.",recv:"உங்களுக்கு கிடைப்பது சுமார்",est:"மதிப்பீடு",listen:"அனைத்தையும் கேளுங்கள்",offer:"வியாபாரியின் விலையைச் சரிபாருங்கள்",day:"உங்கள் நாள்",s1:"{t} லாரி உங்கள் வயலுக்கு வரும்",s1b:"உங்கள் விளைபொருளைத் தயாராக வையுங்கள்.",s2:"மண்டி {m}-இல் விற்பனை",s2b:"நீங்கள் போக வேண்டியதில்லை.",map:"வரைபடத்தில் திறக்கவும்",s3:"பணம்: சுமார் {v}",
@@ -129,6 +133,7 @@ function views() {
   if (S.view === "chat") return chatView();
   if (S.view === "consent") return consentView();
   if (S.view === "privacy") return privacyView();
+  if (S.view === "passport") return passportView();
   if (S.view === "login") return `<div class="body"><div class="row"><span class="note">Farmroute</span>${langBar()}</div><h1 class="mid" style="margin:18px 0 0">${t("login")}</h1><span class="note" style="font-size:17px">${t("help")}</span>
    <label>${t("id")}<input id="fid" name="farmer-id" inputmode="numeric" autocomplete="off" value="${esc(localStorage.fid || "")}"></label><div class="col" style="gap:6px"><label for="pin">${t("pin")}</label><div style="position:relative"><input id="pin" name="farmer-pin" inputmode="numeric" maxlength="6" type="password" autocomplete="new-password" style="padding-right:64px"><button type="button" class="eye" data-act="pinEye" aria-label="${esc(t("eyeOn"))}" aria-pressed="false">${ic("eye")}</button></div></div>
    ${S.err ? `<div class="err" role="alert">${esc(S.err)}</div>` : ""}<div class="col" style="margin-top:auto;gap:12px">${instUI()}${btn("login", t("login"), "green")}</div></div>`;
@@ -170,7 +175,20 @@ function views() {
    <div class="body" style="flex:none">${c.changed && c.changed.length ? `<div class="ban"><b>${t("changed")}</b></div>` : ""}${c.alert ? `<div class="ban" role="status"><b>${t(c.alert.state === "handled" ? "alH" : "alC")}</b></div>` : ""}${money}
    ${st === "farmgate" ? `<div class="note" style="font-size:16px">${t("perkg", { v: rs(door) })}</div>` : ""}${st === "unserved" ? `<div class="note" style="font-size:16px">${t("askF")}</div>${callBtn()}` : ""}
    ${st === "hauled" ? lis("amber") : btn("quote", t("offer"), "amber") + lis("line")}${st === "hauled" ? btn("quote", t("offer"), "line") : ""}</div></div>${day}
-   <div class="foot" style="padding:0 20px calc(24px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:6px;margin-top:auto;padding-top:26px"><button class="link" data-act="slip" style="justify-content:space-between;border-top:1px solid #D5DED8;width:100%;min-height:52px;font-size:17px;color:#14231B;font-weight:400">${t("how")} <span aria-hidden="true">›</span></button>${phoneRow(c)}${pushRow()}${instUI()}${upd()}<button class="link" data-act="pvOpen" style="font-weight:400">${t("pvL")}</button><button class="link" data-act="logout" style="font-weight:400">${t("out")}</button></div></div>`;
+   <div class="foot" style="padding:0 20px calc(24px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:6px;margin-top:auto;padding-top:26px">${st === "hauled" ? `<button class="link" data-act="passport" style="justify-content:space-between;border-top:1px solid #D5DED8;width:100%;min-height:52px;font-size:17px;color:#14231B;font-weight:400">${t("ppB")} <span aria-hidden="true">›</span></button>` : ""}<button class="link" data-act="slip" style="justify-content:space-between;border-top:1px solid #D5DED8;width:100%;min-height:52px;font-size:17px;color:#14231B;font-weight:400">${t("how")} <span aria-hidden="true">›</span></button>${phoneRow(c)}${pushRow()}${instUI()}${upd()}<button class="link" data-act="pvOpen" style="font-weight:400">${t("pvL")}</button><button class="link" data-act="logout" style="font-weight:400">${t("out")}</button></div></div>`;
+}
+// ---- lot passport: a signed QR for this farmer's lot (backend: GET /farmer/me/passport, public check at /passport/verify)
+function passportView() {
+  const p = S.pp;
+  const body = p ? `<div style="display:flex;justify-content:center;margin:14px 0">${window.farmrouteQR ? window.farmrouteQR(API + p.verify_path, 280) : ""}</div><div class="row"><span>${esc(crop(p.lot.crop))}<br><span class="note">${p.lot.kg} kg</span></span><span class="tag">${esc(p.lot_id)}</span></div><p class="note" style="font-size:16px">${t("ppN")}</p>`
+    : `<div class="err" role="alert">${esc(S.ppErr || t("ppFail"))}</div>`;
+  return `<div class="body"><div class="row"><button class="link" data-act="home">‹ ${t("back")}</button>${langBar()}</div><h1 class="mid" style="font-size:30px">${t("ppT")}</h1>${body}</div>`;
+}
+async function ppOpen() {
+  hush(); S.pp = null; S.ppErr = "";
+  try { const r = await fetch(API + "/farmer/me/passport", { headers: { Authorization: "Bearer " + S.token } }); if (!r.ok) throw new Error(r.status); S.pp = await r.json(); }
+  catch (e) { S.ppErr = t("ppFail"); }
+  S.view = "passport"; render();
 }
 function render() { $("#app").className = S.view === "card" && S.card && S.card.status === "hauled" ? "wide" : ""; $("#app").innerHTML = views(); document.documentElement.lang = S.lang; if (S.view === "quote") $("#q").addEventListener("input", verdict); fab(); chatFocus(); }
 function verdict() {
@@ -246,7 +264,7 @@ async function speak() {
     setTimeout(() => { if (!started && !ss.speaking && spk) { setSpk(false); toast(t("noVoice")); } }, 4000);
   }, busy ? 120 : 0);
 }
-function clear() { ["token", "card", "cardAt"].forEach(k => localStorage.removeItem(k)); S.token = ""; S.card = null; S.at = 0; S.chat = null; }   // shared phones: nothing of the last farmer stays
+function clear() { ["token", "card", "cardAt"].forEach(k => localStorage.removeItem(k)); S.token = ""; S.card = null; S.at = 0; S.chat = null; S.pp = null; }   // shared phones: nothing of the last farmer stays
 async function load() {
   try {
     const r = await fetch(API + "/farmer/me", { headers: { Authorization: "Bearer " + S.token } }); S.online = true;
@@ -553,7 +571,7 @@ async function syncOfflineRequests() {
 window.addEventListener("online", () => { S.online = true; OFFLINE_RETRY_COUNT = 0; if (S.view === "chat") render(); void syncOfflineRequests(); });
 window.addEventListener("offline", () => { S.online = false; if (S.view === "chat") render(); });
 function chatView() {
-  if (!OFFLINE_CACHE.length && S.card) void loadOfflineItems().then(() => { if (S.view === "chat") render(); });
+  if (!OFFLINE_CACHE.length && S.card && window.__offLoaded !== S.card.farmer_id) { window.__offLoaded = S.card.farmer_id; void loadOfflineItems().then(() => { if (S.view === "chat") render(); }); }   // load once per farmer: an empty queue used to re-render this screen forever and steal focus from the text box
   const C = CH(), f = C.f, time = f.field !== "qty_kg", d = C.draft;
   const bub = m => `<div style="align-self:${m.me ? "flex-end" : "flex-start"};max-width:90%;padding:12px 14px;border-radius:14px;${m.me ? "background:#1E4D3A;color:#fff" : "background:#F2F6F3"}">${mtext(m)}</div>`;
   const opt = (v, k, cur) => `<option value="${v}"${v === cur ? " selected" : ""}>${t(k)}</option>`;
@@ -671,7 +689,7 @@ document.addEventListener("change", e => {   // the form's drop-downs change wha
   if (id === "cdy") { C.f.day = e.target.value; return render(); }
   if (id === "cf") C.f.field = e.target.value; else C.f.how = e.target.value; C.f.v = ""; render();
 });
-const ACT = { ...CHAT, login, pinEye(b) { const i = $("#pin"); if (!i) return; const show = i.type === "password"; i.type = show ? "text" : "password"; b.innerHTML = ic(show ? "eyeoff" : "eye"); b.setAttribute("aria-label", t(show ? "eyeOff" : "eyeOn")); b.setAttribute("aria-pressed", String(show)); i.focus(); }, login0() { S.view = "login"; render(); }, home() { hush(); S.view = "card"; render(); }, slip() { hush(); S.view = "slip"; render(); }, quote() { hush(); S.view = "quote"; render(); },
+const ACT = { ...CHAT, login, pinEye(b) { const i = $("#pin"); if (!i) return; const show = i.type === "password"; i.type = show ? "text" : "password"; b.innerHTML = ic(show ? "eyeoff" : "eye"); b.setAttribute("aria-label", t(show ? "eyeOff" : "eyeOn")); b.setAttribute("aria-pressed", String(show)); i.focus(); }, login0() { S.view = "login"; render(); }, home() { hush(); S.view = "card"; render(); }, slip() { hush(); S.view = "slip"; render(); }, quote() { hush(); S.view = "quote"; render(); }, passport: ppOpen,
   listen: speak, install() { if (!deferred) return; deferred.prompt(); deferred.userChoice.catch(() => {}).then(() => { deferred = null; render(); }); }, refresh: load, phSend, phVerify, phRm: phRemove, phSkip() { localStorage[skipKey()] = Date.now(); S.err = ""; S.view = "card"; render(); }, pnAdd, pnOff, phAdd() { S.err = ""; S.view = "phone"; render(); }, phChg() { S.err = ""; S.view = "phone"; render(); }, logout() { hush(); const done = pushDrop(S.token); clear(); S.push = null; S.view = "login"; render(); return done; } };
 document.addEventListener("click", e => {
   const l = e.target.closest("[data-lang]"); if (l) { S.lang = localStorage.lang = l.dataset.lang; hush(); if (S.push && S.push.on) pushInit(); return render(); }

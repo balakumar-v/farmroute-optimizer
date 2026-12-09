@@ -973,10 +973,14 @@ def test_copilot_answers_unassigned_farmer_question_and_scenario_is_read_only(ap
     assert data["tool"]["tool"] == "get_plan_summary"
     assert "unassigned" in data["answer"].lower()
     assert isinstance(data["tool"]["unassigned_farmers"], list)
+    # readable output: prose plus sections for the console, and a stated reason for every farmer who is not on a vehicle
+    assert isinstance(data["sections"], list) and "{" not in data["answer"]
+    assert all(f["reason"] and "did not include a specific reason" not in f["reason"] for f in data["tool"]["unassigned_farmers"])
 
     scenario = api.post("/copilot/chat", json={"message": "What happens if I add another refrigerated vehicle?"})
     assert scenario.status_code == 200, scenario.text
     scenario_data = scenario.json()
     assert scenario_data["tool"]["tool"] == "simulate_reefer_vehicle"
     assert scenario_data["tool"]["simulation_saved"] is False
+    assert "simulation only" in scenario_data["answer"] and "{" not in scenario_data["answer"]
     assert _published(api) == latest_before

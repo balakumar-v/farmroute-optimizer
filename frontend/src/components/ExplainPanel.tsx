@@ -1,20 +1,11 @@
 import { useEffect, useState } from "react";
-import type { PlanExplanation } from "../lib/api";
-import { useApp } from "../state/store";
+import { usePlanExplanation } from "../lib/usePlanExplanation";
 
 /** Why the plan looks the way it does. Every line comes from the stored plan (no model-written reasoning). */
 export function ExplainPanel({ planId }: { planId: number }) {
-  const { actions } = useApp();
-  const api = actions.api;
-  const [x, setX] = useState<PlanExplanation | null>(null);
-  const [err, setErr] = useState("");
+  const { data: x, error: err } = usePlanExplanation(planId);
   const [open, setOpen] = useState<number | null>(null);
-  useEffect(() => {
-    let live = true;
-    setX(null); setErr(""); setOpen(null);
-    api.explain(planId).then((r) => { if (live) setX(r); }).catch((e) => { if (live) setErr(e instanceof Error ? e.message : String(e)); });
-    return () => { live = false; };
-  }, [api, planId]);
+  useEffect(() => { setOpen(null); }, [planId]);
   if (err) return <div className="note warn" role="note"><span>Explanation unavailable: {err}</span></div>;
   if (!x) return null;
   const ch = x.changes;
