@@ -112,3 +112,31 @@
 .pb-more > summary { cursor: pointer; font-weight: 600; color: var(--blue-ink); padding: 6px 0; }
 @media (prefers-reduced-motion: reduce) { .vc { transition: none; } }
 .pb-muted { font-size: .875rem; color: var(--ink-3); }
+
+/* FPO copilot: answers are prose, cards and tables (never raw data) */
+.cp-suggest { display: flex; flex-wrap: wrap; gap: 8px; margin: 14px 0 6px; }
+.cp-thread { margin: 14px 0; display: grid; gap: 22px; }
+.cp-q { margin: 0 0 8px; font-weight: 600; display: flex; gap: 10px; align-items: baseline; flex-wrap: wrap; }
+.cp-a { border: 1px solid var(--rule-strong); border-radius: var(--r); background: var(--board); padding: 6px 18px 18px; }
+.cp-a .sec-head { border-bottom-width: 1px; }
+.cp-answer { margin: 14px 0 4px; font-size: 1.0625rem; line-height: 1.6; max-width: 72ch; }
+.cp-block { margin-top: 18px; }
+.cp-block h3 { margin: 0 0 8px; font-size: 1rem; }
+.cp-metrics { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; margin: 0; }
+.cp-metric { padding: 10px 12px; background: var(--wash); border: 1px solid var(--rule); border-radius: var(--r); }
+.cp-metric dt { font-size: .75rem; letter-spacing: .05em; text-transform: uppercase; color: var(--ink-3); }
+.cp-metric dd { margin: 2px 0 0; font-family: var(--f-display); font-size: 1.375rem; font-weight: 600; white-space: nowrap; }
+.cp-metric small { color: var(--ink-3); }
+.cp-group { margin-top: 10px; padding: 12px 14px; border: 1px solid var(--rule-strong); border-left-width: 4px; border-radius: var(--r); background: var(--wash); }
+.cp-group.warn { border-left-color: var(--red); }
+.cp-group.info { border-left-color: var(--yellow); }
+.cp-group-head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.cp-detail { margin: 6px 0 0; font-size: .9375rem; color: var(--ink-2); max-width: 80ch; }
+.cp-list { margin: 0; padding-left: 20px; display: grid; gap: 4px; }
+.cp-list.warn li::marker { color: var(--red); }
+.nh-why { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 6px; }
+.nh-why li { display: grid; gap: 2px; padding: 6px 0; border-top: 1px solid var(--rule); font-size: .9375rem; }
+.nh-why li:first-child { border-top: 0; }
+.nh-reason { color: var(--ink-2); font-size: .875rem; max-width: 90ch; }
+.cp-ask { display: block; margin-top: 8px; }
+.cp-ask input { width: 100%; }

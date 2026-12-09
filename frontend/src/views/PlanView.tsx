@@ -192,7 +192,7 @@ export function PlanView({ go }: { go: (v: ViewName) => void }) {
         <div className="sec">
           <div className="sec-head"><h2>Vehicles used</h2><span className="count">{pools.length} pool{pools.length === 1 ? "" : "s"}</span><span className="grow" />
             <button className="btn btn-secondary" type="button" onClick={() => go("map")}><Icon name="map" />See them on the map</button></div>
-          <PoolBoard key={plan.id} pools={pools} />
+          <PoolBoard key={plan.id} pools={pools} planId={plan.id} />
           <details className="pb-more">
             <summary>Full numbers for every pool</summary>
             <div className="tablewrap"><PoolsTable pools={pools} /></div>

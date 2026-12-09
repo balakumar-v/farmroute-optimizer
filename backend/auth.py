@@ -15,6 +15,15 @@ admin routes AND the farmer portal is possible only on purpose, with ADMIN_AUTH=
 that is set, anyone who can reach the backend can read all data, reset it, and issue a PIN for any farmer, which
 means logging in as that farmer. Turn it back on (remove ADMIN_AUTH, set ADMIN_TOKEN) before real farmers use it.
 
+Production fails closed: when FARMROUTE_ENV=production (or the host sets RENDER and FARMROUTE_ENV is not set to
+something else) the backend refuses to start without ADMIN_TOKEN, refuses ADMIN_AUTH=off, and the guard itself answers
+503 instead of letting a request through if either condition appears later. See startup_check().
+
+Sensors: an ESP32 must not hold the admin token. Give each device its own key with SENSOR_KEYS="pool_id=key,pool_id=key"
+(for example "room=...,4:2=..."). A device key is accepted only on POST /sensors/reading, and only for the pool_id it
+is bound to, so a stolen device key cannot read data, change plans or post as another vehicle. The admin token is still
+accepted on that route for operator tools and the simulator.
+
 Known limits, deliberately not hidden: lockout is per farmer, so someone who knows an id can lock that farmer out
 for 15 minutes (an admin re-issuing the PIN clears it); there is no per-IP limit because behind Render's proxy
 every caller shares one address; tokens cannot be revoked one by one before they expire except by re-issuing
@@ -37,7 +46,7 @@ MAX_FAILED = 5
 LOCK_S = 15 * 60
 PIN_DIGITS = 6
 FARMER_PREFIX = "/farmer/"
-PUBLIC_PATHS = frozenset({"/health"})   # uptime probes / load balancers carry no token
+PUBLIC_PATHS = frozenset({"/health", "/passport/verify"})   # uptime probes carry no token; a scanned lot passport carries its own signature
 WHATSAPP_PUBLIC_PREFIXES = (   # Meta calls these itself: webhook verification + delivery events, and the safe config check
     "/api/whatsapp/webhook",
     "/webhook/whatsapp",
@@ -49,6 +58,10 @@ _process_secret = None
 
 
 # ---------------------------------------------------------------- admin
+SENSOR_PATH = "/sensors/reading"
+MIN_SECRET_LEN = 16          # shortest sensor key accepted in production
+
+
 def admin_configured() -> bool:
     return bool(os.environ.get("ADMIN_TOKEN", ""))
 
@@ -58,9 +71,75 @@ def admin_auth_off() -> bool:
     return os.environ.get("ADMIN_AUTH", "on").strip().lower() == "off"
 
 
+def is_production() -> bool:
+    """FARMROUTE_ENV=production|prod, or (when FARMROUTE_ENV is unset) a host that sets RENDER, as Render does.
+    FARMROUTE_ENV=development turns it off explicitly, for example on a staging copy."""
+    env = os.environ.get("FARMROUTE_ENV", "").strip().lower()
+    if env:
+        return env in ("production", "prod")
+    return os.environ.get("RENDER", "").strip().lower() in ("true", "1", "yes")
+
+
+def startup_check() -> None:
+    """Fail closed: a production backend must not come up with open admin routes. Called once at startup."""
+    if not is_production():
+        return
+    problems = []
+    if admin_auth_off():
+        problems.append("ADMIN_AUTH=off opens every admin route")
+    if not admin_configured():
+        problems.append("ADMIN_TOKEN is not set")
+    short = [pid for pid, key in sensor_keys().items() if len(key) < MIN_SECRET_LEN]
+    if short:
+        problems.append(f"SENSOR_KEYS has keys shorter than {MIN_SECRET_LEN} characters for: {', '.join(short)}")
+    if problems:
+        raise RuntimeError(
+            "Refusing to start in production: " + "; ".join(problems) + ". Set ADMIN_TOKEN (a long random string) and remove "
+            "ADMIN_AUTH=off, or set FARMROUTE_ENV=development if this is not a production deployment.")
+
+
 def _bearer(request: Request):
     h = request.headers.get("authorization", "")
     return h[7:].strip() if h.lower().startswith("bearer ") else None
+
+
+def sensor_keys() -> dict:
+    """SENSOR_KEYS="pool_id=key,pool_id=key" -> {pool_id: key}. Blank or malformed entries are ignored."""
+    out = {}
+    for part in os.environ.get("SENSOR_KEYS", "").split(","):
+        pid, sep, key = part.partition("=")
+        pid, key = pid.strip(), key.strip()
+        if sep and pid and key:
+            out[pid] = key
+    return out
+
+
+def _same(a: str, b: str) -> bool:
+    return hmac.compare_digest(a.encode(), b.encode())
+
+
+def _bearer_is_a_sensor_key(request: Request) -> bool:
+    got = _bearer(request)
+    if not got:
+        return False
+    return any([_same(got, key) for key in sensor_keys().values()])   # no early exit: same work for every key
+
+
+def authorize_sensor(request: Request, pool_id: str) -> None:
+    """Called by POST /sensors/reading once the body is parsed. A device key works only for its own pool_id.
+    The admin token is accepted too (operator tools, the simulator). With no admin token configured outside
+    production the routes are open anyway (local development), so nothing is checked."""
+    if admin_auth_off() or not admin_configured():
+        if is_production():
+            raise HTTPException(503, "Admin authentication is not configured.")
+        return
+    got = _bearer(request)
+    if got and _same(got, os.environ["ADMIN_TOKEN"]):
+        return
+    key = sensor_keys().get(pool_id)
+    if got and key and _same(got, key):
+        return
+    raise HTTPException(403, "This key is not valid for that sensor pool.")
 
 
 def admin_guard(request: Request) -> None:
@@ -70,15 +149,19 @@ def admin_guard(request: Request) -> None:
         path in PUBLIC_PATHS
         or path.startswith(FARMER_PREFIX)
         or any(path.startswith(p) for p in WHATSAPP_PUBLIC_PREFIXES)
-        or admin_auth_off()
     ):
         return
     expected = os.environ.get("ADMIN_TOKEN", "")
-    if not expected:
+    if is_production() and (admin_auth_off() or not expected):
+        raise HTTPException(503, "Admin authentication is not configured.")   # fail closed, never open
+    if admin_auth_off() or not expected:
         return
     got = _bearer(request)
-    if not got or not hmac.compare_digest(got.encode(), expected.encode()):
-        raise HTTPException(401, "Admin token required.", headers={"WWW-Authenticate": "Bearer"})
+    if got and hmac.compare_digest(got.encode(), expected.encode()):
+        return
+    if path == SENSOR_PATH and _bearer_is_a_sensor_key(request):
+        return                    # a device key: the route checks it against the reading's pool_id
+    raise HTTPException(401, "Admin token required.", headers={"WWW-Authenticate": "Bearer"})
 
 
 # ---------------------------------------------------------------- PINs

@@ -9,7 +9,8 @@
 Posts to POST /sensors/reading with pool_id "<plan>:<vehicle>", the id the cold-chain watch looks for (backend/coldchain.py).
 `silent` is the failure to show: after the last reading nothing arrives, and about five minutes later (on the next scan, or when
 the Cold chain page refreshes) the vehicle shows as "temperature unknown" and an incident opens. If the backend has ADMIN_TOKEN
-set, pass it with --admin-token (the ESP32 sketch sends the same token the same way).
+set, pass this vehicle's device key with --sensor-key (its SENSOR_KEYS entry for "<plan>:<vehicle>"; the ESP32 sketch sends its
+key the same way). --admin-token still works for the operator, but a real device should never hold the admin token.
 """
 import argparse
 import sys
@@ -29,10 +30,12 @@ def main() -> int:
     ap.add_argument("--temp", type=float, help="temperature to send (default depends on the mode)")
     ap.add_argument("--count", type=int, default=5, help="how many readings to send")
     ap.add_argument("--interval", type=float, default=2.0, help="seconds between readings")
-    ap.add_argument("--admin-token", default="", help="the backend's ADMIN_TOKEN, if it is set")
+    ap.add_argument("--sensor-key", default="", help="this vehicle's key from the backend's SENSOR_KEYS")
+    ap.add_argument("--admin-token", default="", help="the backend's ADMIN_TOKEN (operator use; prefer --sensor-key)")
     a = ap.parse_args()
     temp = MODES[a.mode] if a.temp is None else a.temp
-    headers = {"Authorization": f"Bearer {a.admin_token}"} if a.admin_token else {}
+    bearer = a.sensor_key or a.admin_token
+    headers = {"Authorization": f"Bearer {bearer}"} if bearer else {}
     with httpx.Client(base_url=a.api.rstrip("/"), timeout=15, headers=headers) as c:
         for i in range(a.count):
             body = {"pool_id": f"{a.plan}:{a.vehicle}", "temperature": temp + (0.1 * (i % 3) if a.mode != "fault" else 0), "humidity": 55.0,

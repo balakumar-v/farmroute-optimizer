@@ -38,7 +38,7 @@ from typing import Optional, List
 
 from fastapi import BackgroundTasks, Depends, FastAPI, File, HTTPException, Request, Response, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import JSONResponse
+from fastapi.responses import HTMLResponse, JSONResponse
 
 from database import get_conn, init_db
 from logistics_lib_v2 import (
@@ -63,9 +63,11 @@ import change_requests
 import chat_llm
 import coldchain
 import consent
+import copilot
 import explain
 import farmer_upload
 import notify
+import passport
 import phones
 import push
 import whatsapp_service
@@ -97,6 +99,7 @@ app.add_middleware(
 
 @app.on_event("startup")
 def _startup() -> None:
+    auth.startup_check()          # production refuses to start with open admin routes
     init_db()
 
 
@@ -593,210 +596,93 @@ def _run_plan_at_temp(farmers, fleet_template, markets, model, mode, max_value_s
 
 @app.post("/copilot/chat")
 def logistics_copilot(body: dict):
-    """Read-only logistics copilot. All data access and scenario computation stay server-side."""
+    """Read-only logistics copilot (see copilot.py). It looks things up and explains them; it never changes a plan, a
+    farmer or the fleet. The what-if runs the real optimizer in memory and saves nothing. Answers are written from the
+    stored plan (no model-written reasoning), so they come back as readable text plus sections, never raw JSON."""
     question = str(body.get("message", "")).strip()[:500]
     if not question:
         raise HTTPException(422, "Enter a question.")
-    q = question.lower()
-    allowed = {"get_plan_summary", "get_sensor_incidents", "get_farmer_status",
-               "compare_plans", "get_payout_details", "simulate_reefer_vehicle"}
-    selected_tool = None
-    farmer_id = None
-    if any(k in q for k in ("refrigerated vehicle", "reefer", "what if", "add another vehicle", "scenario")):
-        selected_tool = "simulate_reefer_vehicle"
-    elif any(k in q for k in ("not assigned", "unassigned", "no vehicle", "capacity constraint")):
-        selected_tool = "get_plan_summary"
-    elif chat_llm.is_configured():
+    tool, farmer_id = copilot.route(question)
+    routed_by = "rules"
+    if tool is None and chat_llm.is_configured():
+        # only a question the rules could not place goes to the model, and only to choose a lookup
         try:
             response = chat_llm._post({
                 "model": os.environ["OPENROUTER_MODEL"], "temperature": 0, "max_tokens": 120,
                 "response_format": {"type": "json_object"},
                 "messages": [
                     {"role": "system", "content": "Choose exactly one read-only tool. Return JSON only: "
-                     "{\"tool\":\"get_plan_summary|get_sensor_incidents|get_farmer_status|compare_plans|get_payout_details|simulate_reefer_vehicle\","
-                     "\"farmer_id\":integer_or_null}. Never propose or perform operational changes."},
+                     "{\"tool\":\"" + "|".join(copilot.TOOLS) + "\",\"farmer_id\":integer_or_null}. "
+                     "Never propose or perform operational changes."},
                     {"role": "user", "content": question},
                 ],
             })
             parsed = json.loads(response["choices"][0]["message"].get("content", "{}"))
-            if parsed.get("tool") in allowed:
-                selected_tool = parsed["tool"]
-            farmer_id = parsed.get("farmer_id")
+            if parsed.get("tool") in copilot.TOOLS:
+                tool, routed_by = parsed["tool"], "model"
+                farmer_id = parsed.get("farmer_id") if isinstance(parsed.get("farmer_id"), int) else None
         except Exception:
-            selected_tool = None
-
-    if selected_tool is None:
-        if any(k in q for k in ("sensor", "temperature", "alert", "incident", "cold chain", "vehicle 2")):
-            selected_tool = "get_sensor_incidents"
-        elif any(k in q for k in ("compare", "alternative", "previous plan", "difference", "diff")):
-            selected_tool = "compare_plans"
-        elif any(k in q for k in ("payout", "payment", "earning")):
-            selected_tool = "get_payout_details"
-        elif any(k in q for k in ("not assigned", "unassigned", "no vehicle", "capacity constraint")):
-            selected_tool = "get_plan_summary"
-        elif re.search(r"\bfarmers?\s*#?\s*\d+\b", q):
-            selected_tool = "get_farmer_status"
-        else:
-            selected_tool = "get_plan_summary"
+            tool = None
+    tool = tool or "get_plan_summary"
 
     try:
-        with get_conn() as conn:
-            latest = conn.execute(
-                "SELECT id, created_at, input_snapshot, result_integrated_logistics_optimization, result_realistic_baselines "
-                "FROM plan_runs ORDER BY id DESC LIMIT 1"
-            ).fetchone()
-
-        if selected_tool == "get_sensor_incidents":
+        plan_id = None
+        if tool == "get_sensor_incidents":
             with get_conn() as conn:
                 plan_id = _watched_plan_id(conn)
                 coldchain.scan(conn, plan_id, get_plan)
                 conn.commit()
                 incidents = coldchain.list_incidents(conn, "active", plan_id)
-            critical = [x for x in incidents if x.get("severity") == "critical"]
-            lines = [f"Vehicle {x.get('vehicle_id')} has an active {x.get('severity')} {x.get('kind')} incident: "
-                     f"{(x.get('details') or {}).get('explanation') or x.get('kind')}." for x in incidents]
-            answer = " ".join(lines) if lines else "There are no active cold-chain incidents on the published plan."
-            result = {"tool": selected_tool, "incidents": incidents, "active_count": len(incidents),
-                      "critical_count": len(critical)}
-
-        elif selected_tool == "get_farmer_status":
-            match = re.search(r"farmers?\s*#?\s*(\d+)", q) or re.search(r"\b(\d{1,8})\b", q)
-            fid = int(farmer_id or (match.group(1) if match else 0))
-            with get_conn() as conn:
-                row = conn.execute("SELECT id, crop, qty_kg, ready_hr, deadline_hr, needs_refrigeration FROM farmers WHERE id = %s", (fid,)).fetchone()
-            allocation = None
-            if latest:
-                payload = json.loads(latest["result_integrated_logistics_optimization"] or "{}")
-                for pool in payload.get("pools", []):
-                    if fid in (pool.get("farmer_ids") or []) and pool.get("vehicle_id") is not None:
-                        allocation = {"plan_id": latest["id"], "vehicle_id": pool.get("vehicle_id"),
-                                      "pool_id": pool.get("pool_id"), "total_qty_kg": pool.get("total_qty_kg")}
-                        break
-            if not row:
-                answer = f"Farmer {fid} was not found in the current farmer records."
-            elif allocation:
-                answer = (f"Farmer {fid} ({row['crop']}, {row['qty_kg']:g} kg) is assigned to vehicle "
-                          f"{allocation['vehicle_id']} in plan {allocation['plan_id']}.")
-            else:
-                reasons = []
-                if latest:
-                    payload = json.loads(latest["result_integrated_logistics_optimization"] or "{}")
-                    for pool in payload.get("pools", []):
-                        if fid in (pool.get("farmer_ids") or []) and pool.get("vehicle_id") is None and pool.get("no_truck_reason"):
-                            reasons.append(str(pool["no_truck_reason"]))
-                reason = reasons[0] if reasons else "The saved plan has no vehicle allocation recorded for this farmer; inspect capacity, timing and refrigeration constraints."
-                answer = f"Farmer {fid} is not assigned a vehicle. Recorded reason: {reason}"
-            result = {"tool": selected_tool, "farmer": dict(row) if row else None, "allocation": allocation,
-                      "unassigned_reason": None if allocation else (reason if row else None)}
-
-        elif selected_tool == "compare_plans":
-            with get_conn() as conn:
-                rows = conn.execute("SELECT id, created_at, input_snapshot, result_integrated_logistics_optimization "
-                                    "FROM plan_runs ORDER BY id DESC LIMIT 2").fetchall()
-            plans = []
-            for r in reversed(rows):
-                snap = json.loads(r["input_snapshot"] or "{}")
-                payload = json.loads(r["result_integrated_logistics_optimization"] or "{}")
-                summary = payload.get("summary", {})
-                plans.append({"plan_id": r["id"], "created_at": r["created_at"], "summary": summary,
-                              "farmers": len(snap.get("farmers", [])), "vehicles": len(snap.get("fleet", []))})
-            if len(plans) < 2:
-                answer = "Only one saved plan is available, so there is not yet a second plan to compare."
-                diff = {}
-            else:
-                a, b = plans[0]["summary"], plans[1]["summary"]
-                keys = sorted(set(a) | set(b))
-                diff = {k: {"older": a.get(k), "newer": b.get(k),
-                            "change": (b.get(k) - a.get(k)) if isinstance(a.get(k), (int, float)) and isinstance(b.get(k), (int, float)) else None}
-                        for k in keys if a.get(k) != b.get(k)}
-                answer = f"Compared plan {plans[0]['plan_id']} with plan {plans[1]['plan_id']}. "
-                answer += ("The saved summary metrics differ in " + ", ".join(diff.keys()) + "."
-                           if diff else "Their saved summary metrics are identical.")
-            result = {"tool": selected_tool, "plans": plans, "diff": diff}
-
-        elif selected_tool == "get_payout_details":
-            if latest:
-                statements = advisor.payout_statements(get_plan(latest["id"]))
-                payouts = statements if isinstance(statements, list) else statements.get("statements", [])
-                total = sum(float(x.get("farmer_receives", x.get("payout", 0)) or 0) for x in payouts if isinstance(x, dict))
-                answer = f"Retrieved {len(payouts)} payout estimates for plan {latest['id']}."
-                result = {"tool": selected_tool, "plan_id": latest["id"], "payouts": payouts, "estimated_total": total}
-            else:
-                answer = "No saved plan is available, so payout estimates cannot be retrieved."
-                result = {"tool": selected_tool, "payouts": []}
-
-        elif selected_tool == "simulate_reefer_vehicle":
-            if not latest:
-                answer = "There is no saved plan to use as the scenario baseline."
-                result = {"tool": selected_tool, "scenario_available": False}
-            else:
-                snapshot = json.loads(latest["input_snapshot"] or "{}")
-                meta = (json.loads(latest["result_realistic_baselines"] or "{}").get("ilo_meta") or {})
-                model = snapshot.get("distance_model") or {}
-                temp = ((json.loads(latest["result_realistic_baselines"] or "{}").get("temperature") or {}).get("temp_c"))
-                scenario = _compute_plan_impl(
-                    road_circuity=model.get("k") if model.get("type") == "circuity" else None,
-                    road_distances=model.get("type") != "circuity",
-                    mode=meta.get("mode", "returns") if meta.get("mode") in ("returns", "spoilage") else "returns",
-                    temp_c=temp,
-                    extra_vehicle={"type_name": "reefer_van", "capacity_kg": 1000, "fixed_cost": 1300, "per_km_cost": 21},
-                    persist=False,
-                    input_snapshot=snapshot,
-                )
-                base_summary = json.loads(latest["result_integrated_logistics_optimization"] or "{}").get("summary", {})
-                scenario_summary = (scenario.get("integrated_logistics_optimization") or {}).get("summary", {})
-                metric_diff = {}
-                for key in sorted(set(base_summary) | set(scenario_summary)):
-                    before, after = base_summary.get(key), scenario_summary.get(key)
-                    if isinstance(before, (int, float)) and isinstance(after, (int, float)):
-                        metric_diff[key] = {"baseline": before, "scenario": after, "change": round(after - before, 3)}
-                answer = ("Ran the existing optimizer against the exact saved plan inputs with one virtual 1,000 kg refrigerated van. "
-                          "This is a read-only simulation; no vehicle, farmer record or plan was saved. "
-                          f"Changed numeric summary metrics: {metric_diff if metric_diff else 'No numeric summary differences were exposed by the planner.'}")
-                result = {"tool": selected_tool, "baseline_plan_id": latest["id"], "virtual_vehicle": "reefer_van (1,000 kg)",
-                          "baseline_summary": base_summary, "scenario_summary": scenario_summary,
-                          "metric_diff": metric_diff, "simulation_saved": False}
+            result = copilot.incidents(incidents, plan_id)
         else:
-            if not latest:
-                answer = "No logistics plan has been computed yet."
-                result = {"tool": selected_tool, "summary": {}, "unassigned_farmers": []}
+            with get_conn() as conn:
+                recent = conn.execute("SELECT id FROM plan_runs ORDER BY id DESC LIMIT 2").fetchall()
+            if not recent:
+                result = copilot.no_plan(tool)
             else:
-                payload = json.loads(latest["result_integrated_logistics_optimization"] or "{}")
-                snapshot = json.loads(latest["input_snapshot"] or "{}")
-                pools = payload.get("pools", [])
-                assigned = {int(fid) for pool in pools if pool.get("vehicle_id") is not None
-                            for fid in (pool.get("farmer_ids") or [])}
-                farmer_rows = snapshot.get("farmers", [])
-                unassigned = [f for f in farmer_rows if int(f.get("id", -1)) not in assigned]
-                reason_by_farmer = {}
-                for pool in pools:
-                    if pool.get("vehicle_id") is None and pool.get("no_truck_reason"):
-                        for fid in pool.get("farmer_ids") or []:
-                            reason_by_farmer[int(fid)] = str(pool["no_truck_reason"])
-                details = [{"farmer_id": f.get("id"),
-                            "reason": reason_by_farmer.get(int(f.get("id", -1)),
-                                "The saved planner output did not include a specific reason for this farmer.")}
-                           for f in unassigned]
-                summary = payload.get("summary", {})
-                answer = (f"Plan {latest['id']} contains {len(farmer_rows)} farmers and {len(snapshot.get('fleet', []))} vehicles. "
-                          f"{len(assigned)} farmers are assigned and {len(unassigned)} are not assigned. ")
-                if details:
-                    counts = {}
-                    for item in details:
-                        reason = item["reason"]
-                        counts[reason] = counts.get(reason, 0) + 1
-                    common = sorted(counts.items(), key=lambda x: (-x[1], x[0]))[:3]
-                    answer += " Recorded reasons: " + "; ".join(
-                        f"{reason} ({count} farmer(s))" for reason, count in common
-                    ) + "."
-                    if any("did not include a specific reason" in item["reason"] for item in details):
-                        answer += " For those without a recorded reason, review their time window, vehicle capacity and refrigeration requirement."
+                plan_id = recent[0]["id"]
+                plan = get_plan(plan_id)
+                if tool == "get_farmer_status" and farmer_id is None:
+                    result = {"answer": "Which farmer? Ask like this: Why is farmer 7 not assigned a vehicle?",
+                              "sections": [], "tool": {"tool": tool, "plan_id": plan_id}}
+                elif tool == "get_farmer_status":
+                    result = copilot.farmer_status(plan, plan_id, int(farmer_id))
+                elif tool == "get_payout_details":
+                    result = copilot.payouts(plan, plan_id, int(farmer_id) if farmer_id is not None else None)
+                elif tool == "compare_plans":
+                    if len(recent) < 2:
+                        result = {"answer": "Only one saved plan exists, so there is nothing to compare it with yet. "
+                                  "Compute another plan (for example after a change request is approved) and ask again.",
+                                  "sections": [], "tool": {"tool": tool, "plans": [], "diff": {}}}
+                    else:
+                        older_id = recent[1]["id"]
+                        result = copilot.compare(get_plan(older_id), plan, older_id, plan_id)
+                elif tool == "simulate_reefer_vehicle":
+                    snapshot = plan["input_snapshot"]
+                    baselines = plan.get("realistic_baselines") or {}
+                    meta = baselines.get("ilo_meta") or {}
+                    model = snapshot.get("distance_model") or {}
+                    vehicle = copilot.reefer_for(question)
+                    scenario = _compute_plan_impl(
+                        road_circuity=model.get("k") if model.get("type") == "circuity" else None,
+                        road_distances=model.get("type") != "circuity",
+                        mode=meta.get("mode", "returns") if meta.get("mode") in ("returns", "spoilage") else "returns",
+                        temp_c=(baselines.get("temperature") or {}).get("temp_c"),
+                        extra_vehicle=vehicle, persist=False, input_snapshot=snapshot,
+                    )
+                    virtual_id = max((int(v["id"]) for v in snapshot.get("fleet", [])), default=0) + 1
+                    scenario_plan = {
+                        "input_snapshot": {**snapshot, "fleet": list(snapshot.get("fleet", [])) + [{
+                            "id": virtual_id, "type_name": vehicle["type_name"], "capacity_kg": float(vehicle["capacity_kg"]),
+                            "refrigerated": True, "fixed_cost": float(vehicle["fixed_cost"]), "per_km_cost": float(vehicle["per_km_cost"])}]},
+                        "integrated_logistics_optimization": scenario["integrated_logistics_optimization"],
+                        "realistic_baselines": scenario.get("realistic_baselines"),
+                    }
+                    result = copilot.scenario(plan, plan_id, scenario_plan, vehicle, virtual_id)
                 else:
-                    answer += "All farmers in the saved input have a vehicle assignment."
-                result = {"tool": selected_tool, "plan_id": latest["id"], "summary": summary,
-                          "assigned_count": len(assigned), "unassigned_count": len(unassigned),
-                          "unassigned_farmers": details}
-        return {"answer": answer, "tool": result, "tool_result": result, "read_only": True}
+                    result = copilot.plan_summary(plan, plan_id)
+        return {"answer": result["answer"], "sections": result["sections"], "tool": result["tool"],
+                "tool_result": result["tool"], "read_only": True, "plan_id": plan_id, "routed_by": routed_by}
     except HTTPException:
         raise
     except Exception as exc:
@@ -1136,6 +1022,54 @@ def farmer_me(response: Response, farmer_id: int = Depends(auth.current_farmer))
     with get_conn() as conn:                       # a calm note when the vehicle carrying their produce has a temperature problem being handled
         card["alert"] = coldchain.farmer_alert(conn, farmer_id, change_requests.published_plan_id(conn))
     return card
+
+
+# ---- lot passport (passport.py): a signed QR for a lot on a planned trip
+@app.get("/farmer/me/passport")
+def farmer_passport(response: Response, farmer_id: int = Depends(auth.current_farmer)):
+    """The logged-in farmer's own lot passport. Like /farmer/me, the id comes only from the verified token."""
+    response.headers["Cache-Control"] = "private, no-cache"
+    passport.require_secret()
+    with get_conn() as conn:
+        r = conn.execute("SELECT plan_id, cards FROM published_plan WHERE id = 1").fetchone()
+    if r is None:
+        raise HTTPException(404, "No plan has been published yet.")
+    lot = passport.lot_from_card(json.loads(r["cards"]).get(str(farmer_id)), r["plan_id"])
+    if lot is None:
+        raise HTTPException(404, "Only a lot that is on a planned trip gets a passport.")
+    return passport.issue(lot)
+
+
+@app.get("/passports")
+def list_passports():
+    """Admin: a passport for every hauled lot on the published plan (for printed cards)."""
+    passport.require_secret()
+    with get_conn() as conn:
+        r = conn.execute("SELECT plan_id, cards FROM published_plan WHERE id = 1").fetchone()
+    if r is None:
+        raise HTTPException(404, "No plan has been published yet.")
+    lots = [passport.lot_from_card(c, r["plan_id"]) for c in json.loads(r["cards"]).values()]
+    return {"plan_id": r["plan_id"], "passports": [passport.issue(l) for l in lots if l]}
+
+
+@app.get("/passport/verify")
+def passport_verify(t: str = "", format: str = "html"):
+    """Public (see auth.PUBLIC_PATHS): what a scan opens. The signature check needs no database; 'current' is a
+    best-effort extra that reads the published plan and is None when it cannot."""
+    lot = passport.verify(t)
+    current = None
+    if lot is not None:
+        try:
+            with get_conn() as conn:
+                r = conn.execute("SELECT plan_id, cards FROM published_plan WHERE id = 1").fetchone()
+            current = passport.is_current(lot, r["plan_id"] if r else None, json.loads(r["cards"]) if r else {})
+        except Exception:                               # noqa: BLE001  a database problem must not break verification
+            current = None
+    headers = {"Cache-Control": "no-store", "X-Robots-Tag": "noindex"}
+    status = 200 if lot is not None else 400
+    if format == "json":
+        return JSONResponse({"valid": lot is not None, "current": current, "lot": lot}, status_code=status, headers=headers)
+    return HTMLResponse(passport.page(lot, current), status_code=status, headers=headers)
 
 
 # ---- privacy and consent (consent.py). The farmer id is always the token's, never a parameter.
@@ -1754,7 +1688,8 @@ def whatsapp_notify_payment_confirmation(body: PaymentConfirmationIn):
 # =========================================================================
 
 @app.post("/sensors/reading", response_model=SensorReadingOut)
-def post_sensor_reading(reading: SensorReadingIn):
+def post_sensor_reading(reading: SensorReadingIn, request: Request):
+    auth.authorize_sensor(request, reading.pool_id)   # a device key only works for its own pool_id
     with get_conn() as conn:
         cur = conn.execute(
             "INSERT INTO sensor_readings (pool_id, temperature, humidity, timestamp, received_at) "

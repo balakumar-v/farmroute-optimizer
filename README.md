@@ -288,6 +288,16 @@ Rules: a farmer may have several requests waiting at once (up to `CHANGE_MAX_PEN
 
 </details>
 
+### Lot passport (signed QR)
+
+A farmer whose produce is on a planned trip can open **Lot passport** on the card (`farmer-app`) and show a QR at the mandi. The QR holds a link to `GET /passport/verify?t=<token>`; scanning it opens a page that says whether the record's signature is valid, whether the lot is **still current** on the published plan, and shows the lot: lot id (`L<plan>-<farmer>`), farmer id, crop, quantity, vehicle, planned pickup and destination mandi.
+
+- **Signed, not stored.** The token is the record plus an HMAC-SHA256 tag (128 bits, a message prefix of its own so a login token can never pass as a passport). Nothing is saved: the same published plan always gives the same QR, and a leaked database holds no passports. Code: `backend/passport.py`, tests in `backend/tests/test_passport.py`, QR encoder in `farmer-app/qr.js` (Kazuhiko Arase's MIT-licensed QRCode for JavaScript, no network or build step).
+- **Private.** Only the lot facts and the farmer id are inside: no phone number, name, payout or other farmer.
+- **Routes.** `GET /farmer/me/passport` (farmer token: their own lot only), `GET /passports` (admin: every hauled lot on the published plan, for printed cards), `GET /passport/verify?t=...` (public; `&format=json` for machines).
+- **Needs `FARMROUTE_SECRET`.** Without it the signing key would change at every restart and every printed QR would stop verifying, so the issuing routes answer 503 until it is set. Set it once and keep it.
+- **What it proves, and what it does not.** It proves this lot was planned by this FarmRoute backend and the record has not been altered, and it goes "Not current" when the plan changes or is withdrawn. It does **not** prove where the produce was grown, its quality, or that it is the physical lot on the truck: that needs a person or a sensor at the field and the truck. Rotating `FARMROUTE_SECRET` invalidates every passport.
+
 ### Phone notifications (Web Push)
 
 Farmers can get a notification on their phone when a published plan changes for them (approving a change request re-plans and publishes, so it triggers this too). One-time setup on the backend:
@@ -314,7 +324,9 @@ Routes: `GET /farmer/push/key` (public), `GET /farmer/push`, `POST /farmer/push/
 |---|---|---|
 | `DATABASE_URL` | Postgres connection string (required) | none |
 | `ADMIN_TOKEN` | Secret that every admin route requires (`Authorization: Bearer <token>`). Required for the farmer portal to work. | unset: admin routes are open |
-| `ADMIN_AUTH` | `off` opens the admin routes without a token while keeping the farmer portal working. For demos and early pilots only: anyone who can reach the backend can then read everything, reset it, and issue a PIN for any farmer (which is logging in as them). | `on` |
+| `ADMIN_AUTH` | `off` opens the admin routes without a token while keeping the farmer portal working. For local demos only: anyone who can reach the backend can then read everything, reset it, and issue a PIN for any farmer (which is logging in as them). Refused when `FARMROUTE_ENV=production`. | `on` |
+| `FARMROUTE_ENV` | `production` (or `prod`) makes the backend refuse to start without `ADMIN_TOKEN` or with `ADMIN_AUTH=off`, and the admin guard answers 503 rather than open. If unset, a host that sets `RENDER` counts as production. `development` opts out. | unset |
+| `SENSOR_KEYS` | `pool_id=key,pool_id=key`: one key per ESP32 or vehicle sensor (16+ characters in production). A key is valid only on `POST /sensors/reading`, only for its own `pool_id`. Devices never hold `ADMIN_TOKEN`. | unset |
 | `FPO_PHONE` | Phone number the farmer app's "Call your FPO" button dials, copied into each card when you publish a plan | none (button hidden) |
 | `FARMROUTE_SECRET` | Key that signs farmer login tokens. Set it to a long random string; without it tokens are signed with a per-process key and stop working on every restart. | random per process |
 | `ALLOWED_ORIGINS` | Comma-separated frontend origins allowed by CORS, no trailing slash, e.g. `https://farmroute-optimizer-frontend.onrender.com` | `*` (any site) |
@@ -401,9 +413,9 @@ Full request and response shapes are in `backend/README.md`.
 |---|---|---|
 | Admin (operator) | `ADMIN_TOKEN` as a bearer token | every route except the `/farmer/` ones |
 | Farmer | farmer ID + PIN, then a signed token | `/farmer/` routes only: their own card, phone number and change requests, nothing of any other farmer's |
-| Anyone | nothing | `/docs`, `/openapi.json`, `POST /farmer/login` |
+| Anyone | nothing | `/docs`, `/openapi.json`, `POST /farmer/login`, `GET /passport/verify` (what a lot passport QR opens; it carries its own signature) |
 
-Admin access is default-deny: any route outside `/farmer/` requires the token, including ones added later. If `ADMIN_TOKEN` is not set the admin routes stay open (local development) and the farmer routes return 503, so farmers cannot be reached on an open backend by accident. Setting `ADMIN_AUTH=off` makes that choice on purpose; see the warning in the env table. A farmer's token cannot call any admin route, and the admin token is not accepted as a farmer token.
+Admin access is default-deny: any route outside `/farmer/` requires the token, including ones added later. If `ADMIN_TOKEN` is not set the admin routes stay open in local development and the farmer routes return 503, so farmers cannot be reached on an open backend by accident. In production (`FARMROUTE_ENV=production`, or `RENDER` set) the backend fails closed instead: it will not start without `ADMIN_TOKEN` and refuses `ADMIN_AUTH=off`. Sensors authenticate with their own per-device keys (`SENSOR_KEYS`), valid for one pool id on one route, so the ESP32 never holds the admin token. Outside production, setting `ADMIN_AUTH=off` makes that choice on purpose; see the warning in the env table. A farmer's token cannot call any admin route, and the admin token is not accepted as a farmer token.
 
 Farmers only see a plan an operator has published. Publishing builds one card per farmer holding only that farmer's own crop, quantity, status, payout lines and trip details (no other farmer's id, and no trip revenue or cost). Re-publishing marks which farmers' cards changed and why. Phone numbers are stored as typed-and-confirmed E.164 strings, and only masked forms (`+91******3210`) are returned to the admin console or the farmer app. PINs are stored as salted scrypt hashes, five wrong PINs lock that farmer for 15 minutes, and issuing a new PIN logs out the old sessions.
 
@@ -534,4 +546,4 @@ The map always renders a limewash background with a lat/lng grid, so it works of
 ### Tooling and deployment
 
 - `verify_visualization.py` currently fails. Its check that served plus unserved farmers cover everyone predates farm-gate farmers, who are now a third group (`farmgateFarmerIds`). It also needs an empty database. The pytest suite, including `test_visualization_baselines.py`, passes.
-- No Docker image yet. CI (GitHub Actions) runs the tests and the frontend build; deployment is by hand on Render and Neon (see Deployment). The admin routes are open unless `ADMIN_TOKEN` is set.
+- No Docker image yet. CI (GitHub Actions) runs the tests and the frontend build; deployment is by hand on Render and Neon (see Deployment). Outside production the admin routes are open unless `ADMIN_TOKEN` is set; in production the backend refuses to start without it.

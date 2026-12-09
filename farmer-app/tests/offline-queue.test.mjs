@@ -37,5 +37,5 @@ test("offline interface labels exist for all supported farmer languages", () => 
 });
 
 test("service worker cache version was bumped for the changed app shell", () => {
-  assert.match(sw, /farmroute-v16/);
+  assert.match(sw, /farmroute-v18/);
 });
