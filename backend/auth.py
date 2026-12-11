@@ -52,7 +52,10 @@ WHATSAPP_PUBLIC_PREFIXES = (   # Meta calls these itself: webhook verification +
     "/webhook/whatsapp",
     "/api/whatsapp/health",
 )
-_SCRYPT = dict(n=2 ** 14, r=8, p=1, dklen=32)
+_SCRYPT_LEGACY = dict(n=2 ** 14, r=8, p=1, dklen=32)   # hashes stored as "scrypt$salt$dk" (no params in the string)
+_SCRYPT_LOG2N = 12                                      # new hashes: 4x cheaper and 4 MB instead of 16 MB each
+_SCRYPT = dict(n=2 ** _SCRYPT_LOG2N, r=8, p=1, dklen=32)
+# A PIN is 6 digits, so the real brute-force protection is the 5-try / 15-minute lockout below, not the hash cost.
 
 _process_secret = None
 
@@ -170,18 +173,24 @@ def generate_pin() -> str:
 
 
 def hash_pin(pin: str) -> str:
+    """New format: scrypt2$<log2 n>$salt$dk (the cost is stored, so it can change later without breaking old PINs)."""
     salt = secrets.token_bytes(16)
     dk = hashlib.scrypt(pin.encode(), salt=salt, **_SCRYPT)
-    return f"scrypt${salt.hex()}${dk.hex()}"
+    return f"scrypt2${_SCRYPT_LOG2N}${salt.hex()}${dk.hex()}"
 
 
 def verify_pin(pin: str, stored: str) -> bool:
+    """Accepts both the legacy format (scrypt$salt$dk, n=2^14) and the new one, so already-issued PINs keep working."""
     try:
-        _, salt, dk = stored.split("$")
-        got = hashlib.scrypt(pin.encode(), salt=bytes.fromhex(salt), **_SCRYPT)
-    except (ValueError, TypeError):
+        parts = stored.split("$")
+        if parts[0] == "scrypt2":
+            params, salt, dk = dict(_SCRYPT, n=2 ** int(parts[1])), parts[2], parts[3]
+        else:
+            params, salt, dk = _SCRYPT_LEGACY, parts[1], parts[2]
+        got = hashlib.scrypt(pin.encode(), salt=bytes.fromhex(salt), **params)
+        return hmac.compare_digest(got, bytes.fromhex(dk))
+    except (ValueError, TypeError, IndexError):
         return False
-    return hmac.compare_digest(got, bytes.fromhex(dk))
 
 
 _dummy_hash = None

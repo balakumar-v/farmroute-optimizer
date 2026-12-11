@@ -234,3 +234,12 @@ def test_admin_auth_off_opens_admin_routes_on_purpose_and_farmer_login_then_work
     monkeypatch.setenv("ADMIN_AUTH", "on")
     monkeypatch.setenv("ADMIN_TOKEN", "admin-secret")
     assert c.get("/farmers").status_code == 401                                              # back to protected
+
+
+def test_legacy_hashes_still_verify_and_new_ones_use_cheaper_cost():
+    import hashlib, secrets
+    salt = secrets.token_bytes(16)
+    legacy = f"scrypt${salt.hex()}${hashlib.scrypt(b'123456', salt=salt, n=2**14, r=8, p=1, dklen=32).hex()}"
+    assert auth.verify_pin("123456", legacy) and not auth.verify_pin("654321", legacy)
+    new = auth.hash_pin("123456")
+    assert new.startswith("scrypt2$") and auth.verify_pin("123456", new) and not auth.verify_pin("000000", new)
