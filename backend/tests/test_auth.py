@@ -193,7 +193,7 @@ def test_bad_logins_look_alike_and_pins_are_not_stored_in_clear(api):
     from database import get_conn
     with get_conn() as conn:
         stored = conn.execute("SELECT pin_hash FROM farmer_credentials WHERE farmer_id = 4").fetchone()["pin_hash"]
-    assert pin not in stored and stored.startswith("scrypt$")
+    assert pin not in stored and stored.startswith(("scrypt$", "scrypt2$"))
     r = api.post("/farmers/4/pin")
     assert r.headers["Cache-Control"] == "no-store"
     assert api.post("/farmers/99999/pin").status_code == 404

@@ -880,14 +880,25 @@ def plan_impact(plan_id: int):
 @app.post("/farmers/pins")
 def issue_pins(response: Response, only_missing: bool = True):
     """Issue PINs for every farmer (or only those without one). The PINs are returned ONCE here and stored only
-    as hashes; hand them out and do not keep the response. Re-issuing replaces the old PIN and logs that farmer out."""
+    as hashes; hand them out and do not keep the response. Re-issuing replaces the old PIN and logs that farmer out.
+    `timing_ms` says where the time went (database vs hashing) so a slow server can be diagnosed."""
     response.headers["Cache-Control"] = "no-store"
+    t0 = time.perf_counter()
     with get_conn() as conn:
-        ids = [r["id"] for r in conn.execute("SELECT id FROM farmers ORDER BY id").fetchall()]
-        have = {r["farmer_id"] for r in conn.execute("SELECT farmer_id FROM farmer_credentials").fetchall()}
-        out = auth.set_pins_bulk(conn, [fid for fid in ids if not (only_missing and fid in have)])
+        t_conn = time.perf_counter()
+        rows = conn.execute(
+            "SELECT f.id FROM farmers f WHERE NOT %s OR NOT EXISTS "
+            "(SELECT 1 FROM farmer_credentials c WHERE c.farmer_id = f.id) ORDER BY f.id", (only_missing,)).fetchall()
+        t_sel = time.perf_counter()
+        out = auth.set_pins_bulk(conn, [r["id"] for r in rows])
+        t_write = time.perf_counter()
         conn.commit()
-    return {"issued": len(out), "pins": out}
+    t_end = time.perf_counter()
+    timing = {"connect": round((t_conn - t0) * 1000), "select": round((t_sel - t_conn) * 1000),
+              "hash_and_write": round((t_write - t_sel) * 1000), "commit": round((t_end - t_write) * 1000),
+              "total": round((t_end - t0) * 1000)}
+    logging.getLogger("farmroute.pins").info("issued %d PINs, timing_ms=%s", len(out), timing)
+    return {"issued": len(out), "pins": out, "timing_ms": timing}
 
 
 @app.get("/farmers/pins")

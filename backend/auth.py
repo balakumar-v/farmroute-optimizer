@@ -53,7 +53,9 @@ WHATSAPP_PUBLIC_PREFIXES = (   # Meta calls these itself: webhook verification +
     "/api/whatsapp/health",
 )
 _SCRYPT_LEGACY = dict(n=2 ** 14, r=8, p=1, dklen=32)   # hashes stored as "scrypt$salt$dk" (no params in the string)
-_SCRYPT_LOG2N = 12                                      # new hashes: 4x cheaper and 4 MB instead of 16 MB each
+# New hashes: 2^12 by default (4x cheaper, 4 MB each). On a heavily throttled host set FARMROUTE_PIN_SCRYPT_LOG2N=10
+# (16x cheaper than the original, 1 MB each). Old hashes carry their own cost, so changing this never breaks them.
+_SCRYPT_LOG2N = min(14, max(8, int(os.environ.get("FARMROUTE_PIN_SCRYPT_LOG2N", "12") or 12)))
 _SCRYPT = dict(n=2 ** _SCRYPT_LOG2N, r=8, p=1, dklen=32)
 # A PIN is 6 digits, so the real brute-force protection is the 5-try / 15-minute lockout below, not the hash cost.
 
@@ -217,23 +219,22 @@ def set_pin(conn, farmer_id: int) -> str:
 
 
 def set_pins_bulk(conn, farmer_ids) -> list:
-    """Issues PINs for many farmers at once. Same result as calling set_pin() per farmer, but the scrypt hashes
-    run in parallel (hashlib.scrypt releases the GIL) and all rows go in with one batched statement instead of one
-    database round trip per farmer, which is what made 'Issue PINs' slow. The caller commits."""
+    """Issues PINs for many farmers at once: hashes computed up front (in parallel threads), then ONE statement writes
+    every row (unnest of arrays), so the cost is one database round trip however many farmers there are. Same result
+    as calling set_pin() per farmer. The caller commits."""
     from concurrent.futures import ThreadPoolExecutor
-    ids = list(farmer_ids)
+    ids = [int(i) for i in farmer_ids]
     if not ids:
         return []
     pins = [generate_pin() for _ in ids]
     with ThreadPoolExecutor(max_workers=min(8, os.cpu_count() or 2)) as pool:
         hashes = list(pool.map(hash_pin, pins))
-    now = time.time()
-    with conn.cursor() as cur:
-        cur.executemany(
-            "INSERT INTO farmer_credentials (farmer_id, pin_hash, failed_attempts, locked_until, created_at) "
-            "VALUES (%s, %s, 0, 0, %s) ON CONFLICT (farmer_id) DO UPDATE SET pin_hash = EXCLUDED.pin_hash, "
-            "failed_attempts = 0, locked_until = 0, created_at = EXCLUDED.created_at",
-            [(fid, h, now) for fid, h in zip(ids, hashes)])
+    conn.execute(
+        "INSERT INTO farmer_credentials (farmer_id, pin_hash, failed_attempts, locked_until, created_at) "
+        "SELECT t.fid, t.h, 0, 0, %s FROM unnest(%s::int[], %s::text[]) AS t(fid, h) "
+        "ON CONFLICT (farmer_id) DO UPDATE SET pin_hash = EXCLUDED.pin_hash, "
+        "failed_attempts = 0, locked_until = 0, created_at = EXCLUDED.created_at",
+        (time.time(), ids, hashes))
     return [{"farmer_id": fid, "pin": pin} for fid, pin in zip(ids, pins)]
 
 

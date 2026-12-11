@@ -191,10 +191,16 @@ def test_driver_sheet_rejects_a_vehicle_with_no_trips(plan):
 
 # ---------------------------------------------------------------- the three endpoints, against a real Postgres
 @pytest.mark.skipif(not os.environ.get("DATABASE_URL"), reason="needs DATABASE_URL (a Postgres)")
-def test_endpoints_end_to_end():
+def test_endpoints_end_to_end(monkeypatch):
     from collections import Counter
     from fastapi.testclient import TestClient
     import main
+    import temperature_sim
+    # Every compute normally draws a NEW simulated room temperature (it always moves >= 0.8 C), and temperature feeds
+    # spoilage, so two computes differ even with identical inputs. Hold it fixed so "same inputs -> nothing changes".
+    monkeypatch.setattr(temperature_sim, "next_reading", lambda: {
+        "temp_c": 29.0, "previous_temp_c": None, "sensor": temperature_sim.SENSOR, "simulated": True})
+    monkeypatch.setattr(main, "_latest_real_reading", lambda: None)
     farmers, fleet, markets = generate_scenario_v2(n_farmers=30, n_markets=3, seed=4)
     with TestClient(main.app) as c:
         c.post("/reset")
