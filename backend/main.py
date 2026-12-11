@@ -326,13 +326,14 @@ def _compute_plan_impl(road_circuity: Optional[float] = None, road_distances: bo
             market_rows = conn.execute("SELECT * FROM markets ORDER BY id").fetchall()
 
     if extra_vehicle:
-        # Scenario-only virtual vehicle: it exists only in this in-memory optimizer run.
+        # Scenario-only virtual vehicles (extra_vehicle["count"] of them, default 1): they exist only in this
+        # in-memory optimizer run.
         next_id = max((int(r["id"]) for r in vehicle_rows), default=0) + 1
         vehicle_rows = list(vehicle_rows) + [{
-            "id": next_id, "type_name": extra_vehicle["type_name"],
+            "id": next_id + i, "type_name": extra_vehicle["type_name"],
             "capacity_kg": float(extra_vehicle["capacity_kg"]), "refrigerated": 1,
             "fixed_cost": float(extra_vehicle["fixed_cost"]), "per_km_cost": float(extra_vehicle["per_km_cost"]),
-        }]
+        } for i in range(max(1, int(extra_vehicle.get("count", 1))))]
     if farmer_overrides:
         farmer_rows = [{**r, **farmer_overrides.get(r["id"], {})} for r in farmer_rows]
     # a farmer who cancelled (active = false) keeps their row but is not planned; rejoining flips it back
@@ -670,15 +671,17 @@ def logistics_copilot(body: dict):
                         temp_c=(baselines.get("temperature") or {}).get("temp_c"),
                         extra_vehicle=vehicle, persist=False, input_snapshot=snapshot,
                     )
-                    virtual_id = max((int(v["id"]) for v in snapshot.get("fleet", [])), default=0) + 1
+                    first_id = max((int(v["id"]) for v in snapshot.get("fleet", [])), default=0) + 1
+                    virtual_ids = [first_id + i for i in range(vehicle["count"])]
                     scenario_plan = {
                         "input_snapshot": {**snapshot, "fleet": list(snapshot.get("fleet", [])) + [{
-                            "id": virtual_id, "type_name": vehicle["type_name"], "capacity_kg": float(vehicle["capacity_kg"]),
-                            "refrigerated": True, "fixed_cost": float(vehicle["fixed_cost"]), "per_km_cost": float(vehicle["per_km_cost"])}]},
+                            "id": vid, "type_name": vehicle["type_name"], "capacity_kg": float(vehicle["capacity_kg"]),
+                            "refrigerated": True, "fixed_cost": float(vehicle["fixed_cost"]), "per_km_cost": float(vehicle["per_km_cost"])}
+                            for vid in virtual_ids]},
                         "integrated_logistics_optimization": scenario["integrated_logistics_optimization"],
                         "realistic_baselines": scenario.get("realistic_baselines"),
                     }
-                    result = copilot.scenario(plan, plan_id, scenario_plan, vehicle, virtual_id)
+                    result = copilot.scenario(plan, plan_id, scenario_plan, vehicle, virtual_ids)
                 else:
                     result = copilot.plan_summary(plan, plan_id)
         return {"answer": result["answer"], "sections": result["sections"], "tool": result["tool"],
@@ -882,7 +885,7 @@ def issue_pins(response: Response, only_missing: bool = True):
     with get_conn() as conn:
         ids = [r["id"] for r in conn.execute("SELECT id FROM farmers ORDER BY id").fetchall()]
         have = {r["farmer_id"] for r in conn.execute("SELECT farmer_id FROM farmer_credentials").fetchall()}
-        out = [{"farmer_id": fid, "pin": auth.set_pin(conn, fid)} for fid in ids if not (only_missing and fid in have)]
+        out = auth.set_pins_bulk(conn, [fid for fid in ids if not (only_missing and fid in have)])
         conn.commit()
     return {"issued": len(out), "pins": out}
 

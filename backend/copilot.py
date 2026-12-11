@@ -112,8 +112,8 @@ def hauled_ids(plan):
 
 
 # --------------------------------------------------------------------------------------------------- routing
-_SCENARIO = re.compile(r"\b(what if|what happens if|add(ing)?|extra|another|additional|new|buy|hire)\b")
-_VEHICLE = re.compile(r"\b(vehicle|truck|van|reefer|refrigerat\w*|lorry)\b")
+_SCENARIO = re.compile(r"\b(what if|what happens if|what will happen if|add(ing)?|extra|another|additional|new|buy|hire|more)\b")
+_VEHICLE = re.compile(r"\b(vehicles?|trucks?|vans?|reefers?|refrigerat\w*|lorry|lorries)\b")
 _FARMER = re.compile(r"\bfarmers?\s*(?:no\.?|number|id)?\s*#?\s*(\d+)\b|#\s*(\d+)\b")
 _INCIDENT = ("sensor", "temperature", "temp ", "alert", "incident", "cold chain", "cold-chain", "spoil", "too hot", "dht")
 _COMPARE = ("compare", "comparison", "alternative", "previous plan", "last plan", "difference", "differ", " diff", "changed since", "versus", " vs ")
@@ -144,12 +144,36 @@ def route(question):
     return None, None
 
 
+_NUMBER_WORDS = {"one": 1, "two": 2, "three": 3, "four": 4, "five": 5, "six": 6, "seven": 7, "eight": 8, "nine": 9, "ten": 10,
+                 "a couple of": 2, "a couple": 2, "a pair of": 2, "both": 2}
+MAX_WHATIF_VEHICLES = 10   # each extra vehicle is one more optimizer run's worth of fleet; keep the what-if quick
+_COUNT = re.compile(
+    r"\b(\d+|" + "|".join(sorted((re.escape(w) for w in _NUMBER_WORDS), key=len, reverse=True)) + r")\s+"
+    r"(?:(?:more|extra|additional|new|other)\s+)*"
+    r"(?:\d+\s*-?\s*(?:t|tonnes?|tons?)\s+)?"
+    r"(?:(?:refrigerated|reefer|cold[- ]chain|cold|chilled)\s+)*"
+    r"(?:vehicles?|trucks?|vans?|reefers?|lorr(?:y|ies))\b")
+
+
+def vehicle_count(question):
+    """How many vehicles a what-if asks for: 'add 2 refrigerated vehicles' -> 2, 'two more trucks' -> 2, and 1 when no
+    number is given ('another reefer'). Capped at MAX_WHATIF_VEHICLES."""
+    m = _COUNT.search(question.lower())
+    if not m:
+        return 1
+    tok = m.group(1)
+    n = int(tok) if tok.isdigit() else _NUMBER_WORDS[tok]
+    return max(1, min(n, MAX_WHATIF_VEHICLES))
+
+
 def reefer_for(question):
-    """The virtual vehicle a what-if should add: a refrigerated van by default, a 2-tonne truck when asked for a truck."""
+    """The virtual vehicle(s) a what-if should add: a refrigerated van by default, a 2-tonne truck when asked for a
+    truck. `count` is how many of them (parsed from the question, default 1)."""
     q = question.lower()
     name = "reefer_2t" if re.search(r"\b(truck|lorry|2\s*t|2000|two[- ]tonne)\b", q) else "reefer_van"
     spec = next(v for v in VEHICLE_TYPES if v[0] == name)
-    return {"type_name": spec[0], "capacity_kg": spec[1], "fixed_cost": spec[3], "per_km_cost": spec[4]}
+    return {"type_name": spec[0], "capacity_kg": spec[1], "fixed_cost": spec[3], "per_km_cost": spec[4],
+            "count": vehicle_count(question)}
 
 
 # --------------------------------------------------------------------------------------------------- plan summary
@@ -352,21 +376,31 @@ def incidents(items, plan_id):
 
 
 # --------------------------------------------------------------------------------------------------- what-if vehicle
+def _vehicle_phrase(vehicle, count):
+    kind = {"reefer_van": "refrigerated van", "reefer_2t": "refrigerated 2-tonne truck"}.get(
+        vehicle["type_name"], vehicle["type_name"].replace("reefer_", "refrigerated ").replace("_", " "))
+    words = {1: "one", 2: "two", 3: "three", 4: "four", 5: "five", 6: "six", 7: "seven", 8: "eight", 9: "nine", 10: "ten"}
+    n = words.get(count, str(count))
+    return f"{n} {kind}{'' if count == 1 else 's'} ({vehicle['capacity_kg']:,.0f} kg each)"
+
+
 def scenario(base_plan, base_id, scen_plan, vehicle, virtual_id):
-    """`scen_plan` has the same shape as a saved plan (its snapshot lists the virtual vehicle). Nothing was saved."""
+    """`scen_plan` has the same shape as a saved plan (its snapshot lists the virtual vehicle(s)). Nothing was saved.
+    `virtual_id` is the id of the added vehicle, or a list of ids when several were added."""
+    virtual_ids = [int(v) for v in (virtual_id if isinstance(virtual_id, (list, tuple, set)) else [virtual_id])]
+    count = len(virtual_ids)
     b_sum, s_sum = _summary(base_plan), _summary(scen_plan)
     rows = _metric_rows(b_sum, s_sum)
     base_h, scen_h = hauled_ids(base_plan), hauled_ids(scen_plan)
     gained, lost = sorted(scen_h - base_h), sorted(base_h - scen_h)
-    on_new = sorted(int(fid) for p in _pools(scen_plan) if p.get("vehicle_id") == virtual_id for fid in p.get("farmer_ids") or [])
-    name = f"one refrigerated {vehicle['type_name'].replace('reefer_', '').replace('_', ' ')} ({vehicle['capacity_kg']:,.0f} kg)"
-    if vehicle["type_name"] == "reefer_van":
-        name = f"one refrigerated van ({vehicle['capacity_kg']:,.0f} kg)"
-    if vehicle["type_name"] == "reefer_2t":
-        name = f"one refrigerated 2-tonne truck ({vehicle['capacity_kg']:,.0f} kg)"
+    on_new = sorted(int(fid) for p in _pools(scen_plan) if p.get("vehicle_id") in virtual_ids for fid in p.get("farmer_ids") or [])
+    used_new = len({p.get("vehicle_id") for p in _pools(scen_plan) if p.get("vehicle_id") in virtual_ids})
+    name = _vehicle_phrase(vehicle, count)
     value_row = next((r for r in rows if r["key"] in ("net_return_incl_farmgate", "net_return")), None)
-    first = (f"If you add {name}, the optimizer would put it to work for {_plural(len(on_new), 'farmer')}."
-             if on_new else f"If you add {name}, the optimizer would not use it: the plan stays the same.")
+    its = "it" if count == 1 else "them"
+    first = (f"If you add {name}, the optimizer would put {its} to work for {_plural(len(on_new), 'farmer')}"
+             + ("." if count == 1 else f", using {used_new} of the {count} new vehicles.")
+             if on_new else f"If you add {name}, the optimizer would not use {its}: the plan stays the same.")
     moves = []
     if gained:
         moves.append(f"{_plural(len(gained), 'more farmer')} would get a vehicle ({_ids(gained)})")
@@ -391,7 +425,8 @@ def scenario(base_plan, base_id, scen_plan, vehicle, virtual_id):
         sections.append({"kind": "list", "title": "Farmers who would now get a vehicle", "tone": "info", "items": items})
     elif not on_new and (_summary(base_plan).get("total_unserved_no_vehicle_kg") or 0) <= 0:
         sections.append({"kind": "note", "tone": "info", "text": "Nobody is waiting for a truck in the saved plan, so an extra vehicle has nobody to carry."})
-    tool = {"tool": "simulate_reefer_vehicle", "baseline_plan_id": base_id, "virtual_vehicle": f"{vehicle['type_name']} ({vehicle['capacity_kg']:,.0f} kg)",
+    tool = {"tool": "simulate_reefer_vehicle", "baseline_plan_id": base_id, "virtual_vehicle": f"{vehicle['type_name']} ({vehicle['capacity_kg']:,.0f} kg)", "vehicles_added": count,
+            "new_vehicles_used": used_new,
             "baseline_summary": b_sum, "scenario_summary": s_sum,
             "metric_diff": {r["key"]: {"baseline": r["raw"]["older"], "scenario": r["raw"]["newer"], "change": r["raw"]["change"]} for r in rows},
             "farmers_gaining_a_vehicle": gained, "simulation_saved": False}

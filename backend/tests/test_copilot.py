@@ -226,3 +226,26 @@ def test_scenario_that_changes_nothing_says_why(plan):
     out = copilot.scenario(plan, 1, copy.deepcopy(plan), {"type_name": "reefer_van", "capacity_kg": 1000, "fixed_cost": 1300,
                                                          "per_km_cost": 21}, 999)
     assert "would not use it" in out["answer"] and out["tool"]["metric_diff"] == {}
+
+
+# ------------------------------------------------------------------------------------------------ how many vehicles
+@pytest.mark.parametrize("q,n", [
+    ("What will happen if we add 2 refrigerated vehicles", 2),
+    ("what if we add two more trucks", 2),
+    ("what if I add another refrigerated vehicle", 1),
+    ("what if we add three 2-tonne refrigerated trucks", 3),
+    ("what if we add a couple of reefer vans", 2),
+    ("what if we buy 50 trucks", copilot.MAX_WHATIF_VEHICLES),
+    ("what if we add a refrigerated van", 1),
+])
+def test_what_if_reads_how_many_vehicles(q, n):
+    assert copilot.route(q) == ("simulate_reefer_vehicle", None)
+    assert copilot.reefer_for(q)["count"] == n
+
+
+def test_two_vehicle_scenario_is_worded_for_two():
+    scen, reefer = _plan_with_extra_reefer()
+    vehicle = {"type_name": reefer.type_name, "capacity_kg": reefer.capacity_kg, "fixed_cost": reefer.fixed_cost,
+               "per_km_cost": reefer.per_km_cost, "count": 2}
+    out = copilot.scenario(_plan(seed=3, drop_vehicle=2), 7, scen, vehicle, [reefer.id, reefer.id + 1])
+    assert "two refrigerated" in out["answer"] and out["tool"]["vehicles_added"] == 2
