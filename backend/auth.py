@@ -207,6 +207,27 @@ def set_pin(conn, farmer_id: int) -> str:
     return pin
 
 
+def set_pins_bulk(conn, farmer_ids) -> list:
+    """Issues PINs for many farmers at once. Same result as calling set_pin() per farmer, but the scrypt hashes
+    run in parallel (hashlib.scrypt releases the GIL) and all rows go in with one batched statement instead of one
+    database round trip per farmer, which is what made 'Issue PINs' slow. The caller commits."""
+    from concurrent.futures import ThreadPoolExecutor
+    ids = list(farmer_ids)
+    if not ids:
+        return []
+    pins = [generate_pin() for _ in ids]
+    with ThreadPoolExecutor(max_workers=min(8, os.cpu_count() or 2)) as pool:
+        hashes = list(pool.map(hash_pin, pins))
+    now = time.time()
+    with conn.cursor() as cur:
+        cur.executemany(
+            "INSERT INTO farmer_credentials (farmer_id, pin_hash, failed_attempts, locked_until, created_at) "
+            "VALUES (%s, %s, 0, 0, %s) ON CONFLICT (farmer_id) DO UPDATE SET pin_hash = EXCLUDED.pin_hash, "
+            "failed_attempts = 0, locked_until = 0, created_at = EXCLUDED.created_at",
+            [(fid, h, now) for fid, h in zip(ids, hashes)])
+    return [{"farmer_id": fid, "pin": pin} for fid, pin in zip(ids, pins)]
+
+
 # ---------------------------------------------------------------- tokens
 def _key() -> bytes:
     global _process_secret
